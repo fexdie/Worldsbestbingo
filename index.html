@@ -133,11 +133,25 @@ input[type=text]{font-size:17px;padding:10px 12px;border-radius:12px;border:2px 
 .choice{display:grid;gap:16px}
 .choice > div{border:2px solid var(--line);border-radius:16px;padding:14px}
 .code{font:700 26px/1 Fredoka,sans-serif;letter-spacing:.14em;background:#fff;color:var(--band);padding:8px 14px;border-radius:12px}
+.sheet.wide{width:min(580px,100%)}
+.lobby{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;background:var(--band);color:#fff;border-radius:16px;padding:14px 16px;margin-bottom:14px}
+.lobby-code span,.lobby-who>span{display:block;font-size:13px;font-weight:700;opacity:.9}
+.lobby-code b{display:block;font-size:44px;line-height:1.05;letter-spacing:.12em}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chips span{background:rgba(255,255,255,.2);border-radius:20px;padding:3px 10px;font-size:14px;font-weight:700}
+h3.sub{margin:4px 0 2px;font:600 18px Fredoka,sans-serif}
+.row{flex-wrap:wrap}
+.row small{flex-basis:100%;padding-left:34px;margin-top:-8px;font-weight:600;color:var(--mute)}
+.genout{margin-top:14px}
+.missing{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 18px;text-align:left;margin:14px 0 0;padding:12px 14px;background:var(--soft);border-radius:14px;max-height:40vh;overflow:auto}
+.missing h3{grid-column:1/-1;margin:0 0 4px;font:600 18px Fredoka,sans-serif}
+.missing div{display:flex;gap:12px;align-items:baseline;font:600 19px Fredoka,sans-serif}
+.missing div b{min-width:2.2em;color:var(--band)}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:14px;font-weight:800;z-index:40;max-width:90vw;text-align:center}
 .toast.bingo{background:var(--band);color:#fff;font:700 30px Fredoka,sans-serif;padding:14px 30px}
 .toast[hidden]{display:none}
 @media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.board{width:100%}.top-in{grid-template-columns:1fr auto}.dice{grid-column:1/-1;order:3}.stats{grid-column:1/-1;order:4;justify-content:center}}
-@media(max-width:480px){.stat{min-width:0;flex:1}.clock b{font-size:34px}.cell{border-radius:10px}}
+@media(max-width:480px){.lobby{grid-template-columns:1fr}.stat{min-width:0;flex:1}.clock b{font-size:34px}.cell{border-radius:10px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -164,11 +178,13 @@ input[type=text]{font-size:17px;padding:10px 12px;border-radius:12px;border:2px 
     <section class="panel"><h2>Regeln</h2>
       <ol class="rules">
         <li>Benutze in jeder Rechnung <b>alle vier Würfelzahlen</b>, jede genau einmal.</li>
-        <li>Erlaubt sind <b>+ − × ÷</b> und <b>Klammern</b>. Punkt vor Strich gilt.</li>
+        <li id="ruleOps">Erlaubt sind <b>+ − × ÷</b> und <b>Klammern</b>. Punkt vor Strich gilt.</li>
+        <li id="ruleNeg">Unterwegs darf keine negative Zahl entstehen.</li>
         <li>Ziffern darfst du <b>zusammenziehen</b>: aus 3 und 4 wird 34.</li>
         <li>Das Ergebnis muss genau die Zahl auf dem Feld sein.</li>
         <li>Beispiele: <code>1+2+3+4 = 10</code> <code>(1+2+3)×4 = 24</code> <code>34−12 = 22</code></li>
         <li>Eine Zahl darf mehrmals gelöst werden, aber jede Rechnung nur einmal.</li>
+        <li id="ruleExtra" hidden></li>
         <li><b>Bingo</b> = eine volle Reihe, Spalte oder Diagonale. Alle 25 gefunden = gewonnen!</li>
       </ol>
     </section>
@@ -201,17 +217,26 @@ input[type=text]{font-size:17px;padding:10px 12px;border-radius:12px;border:2px 
 </div></div>
 
 <!-- setup -->
-<div class="scrim" id="setup" hidden><div class="sheet">
+<div class="scrim" id="setup" hidden><div class="sheet wide">
   <header><h2>Neues Spiel</h2><button class="x" data-close="setup" aria-label="Schließen">×</button></header>
-  <div class="setdice" id="setDice"></div>
-  <p class="solv" id="solv"></p>
-  <div class="acts" style="margin:0 0 8px"><button class="btn" id="reroll">Neu würfeln</button></div>
-  <p class="small center">Tipp: Auf einen Würfel klicken ändert seine Zahl.</p>
-  <label class="row"><input type="checkbox" id="optDup"> Doppelte Zahlen erlauben</label>
-  <label class="row"><input type="checkbox" id="optOnly" checked> Nur Würfe, bei denen alle 25 lösbar sind</label>
+  <div class="lobby" id="lobby" hidden>
+    <div class="lobby-code"><span>Code für die Klasse</span><b id="lobbyCode" class="fx">----</b></div>
+    <div class="lobby-who"><span id="lobbyCount">verbinde …</span><div class="chips" id="lobbyNames"></div></div>
+  </div>
+  <h3 class="sub">Einstellungen</h3>
   <div class="row"><span>Zeit</span><input type="range" id="optMin" min="10" max="30" step="1" value="15"><b id="minLbl" style="min-width:64px;text-align:right">15 min</b></div>
+  <label class="row"><input type="checkbox" id="optDup"> Gleiche Zahlen dürfen mehrfach vorkommen</label>
+  <label class="row"><input type="checkbox" id="optNeg"> Negative Zahlen erlauben <small>(sonst muss jedes Zwischenergebnis ≥ 0 sein)</small></label>
+  <label class="row"><input type="checkbox" id="optSqrt"> Wurzeln erlauben <small>(√9 = 3)</small></label>
+  <label class="row"><input type="checkbox" id="optPow"> Potenzen erlauben <small>(2^3 = 8)</small></label>
+  <label class="row"><input type="checkbox" id="optFact"> Fakultät erlauben <small>(3! = 1·2·3 = 6)</small></label>
+  <button class="btn primary" id="gen" style="width:100%;margin-top:8px">Zahlen generieren</button>
+  <div class="genout" id="genOut" hidden>
+    <div class="setdice" id="setDice"></div>
+    <p class="solv" id="solv"></p>
+  </div>
   <p class="small" id="setupWarn"></p>
-  <button class="check" id="go" style="background:var(--band)">Spiel starten</button>
+  <button class="check" id="go" style="background:var(--band)" disabled>Zeit starten</button>
 </div></div>
 
 <!-- calculator -->
@@ -222,12 +247,7 @@ input[type=text]{font-size:17px;padding:10px 12px;border-radius:12px;border:2px 
     <datalist id="teamList"></datalist>
     <div class="display" id="cDisp" aria-live="polite"></div>
     <div class="keys" id="cDice"></div>
-    <div class="keys ops">
-      <button class="key op" data-op="(">(</button><button class="key op" data-op=")">)</button>
-      <button class="key op" data-op="+">+</button><button class="key op" data-op="−">−</button>
-      <button class="key op" data-op="×">×</button><button class="key op" data-op="÷">÷</button>
-      <button class="key wide" data-op="back">⌫ Zurück</button>
-    </div>
+    <div class="keys ops" id="cOps"></div>
     <button class="check" id="cCheck">Prüfen</button>
     <p class="msg" id="cMsg" aria-live="polite"></p>
   </div>
@@ -235,7 +255,7 @@ input[type=text]{font-size:17px;padding:10px 12px;border-radius:12px;border:2px 
 </div></div>
 
 <!-- result -->
-<div class="scrim" id="result" hidden><div class="sheet center" id="resBody"></div></div>
+<div class="scrim" id="result" hidden><div class="sheet center wide" id="resBody" style="width:min(820px,100%)"></div></div>
 
 <div class="toast" id="toast" hidden></div>
 
@@ -244,64 +264,139 @@ input[type=text]{font-size:17px;padding:10px 12px;border-radius:12px;border:2px 
 /* ---------- CORE (rechnen) ---------- */
 const gcd=(a,b)=>{a=Math.abs(a);b=Math.abs(b);while(b){[a,b]=[b,a%b]}return a||1};
 const fr=(n,d=1)=>{if(d<0){n=-n;d=-d}const g=gcd(n,d);return{n:n/g,d:d/g}};
-const OPS={'+':(a,b)=>fr(a.n*b.d+b.n*a.d,a.d*b.d),'−':(a,b)=>fr(a.n*b.d-b.n*a.d,a.d*b.d),'×':(a,b)=>fr(a.n*b.n,a.d*b.d),'÷':(a,b)=>b.n===0?null:fr(a.n*b.d,a.d*b.n)};
-function evaluate(tokens){
+const isqrt=x=>{if(x<0)return -1;const r=Math.round(Math.sqrt(x));return r*r===x?r:-1};
+const FACT=[1,1,2,6,24,120,720,5040,40320,362880,3628800];
+const OPS={
+  '+':(a,b)=>fr(a.n*b.d+b.n*a.d,a.d*b.d),
+  '−':(a,b)=>fr(a.n*b.d-b.n*a.d,a.d*b.d),
+  '×':(a,b)=>fr(a.n*b.n,a.d*b.d),
+  '÷':(a,b)=>b.n===0?null:fr(a.n*b.d,a.d*b.n),
+  '^':(a,b)=>{if(b.d!==1||Math.abs(b.n)>20)return null;const e=Math.abs(b.n);if(a.n===0&&b.n<=0)return null;
+    if(Math.pow(Math.abs(a.n),e)>1e9||Math.pow(a.d,e)>1e9)return null;let n=1,d=1;for(let i=0;i<e;i++){n*=a.n;d*=a.d}return b.n<0?(n===0?null:fr(d,n)):fr(n,d)}
+};
+const SQRT=v=>{const a=isqrt(v.n),b=isqrt(v.d);return a<0||b<0?null:fr(a,b)};
+const FAC=v=>v.d===1&&v.n>=0&&v.n<=10?fr(FACT[v.n]):null;
+const OPT_SYM={'√':'sqrt','^':'pow','!':'fact'};
+const OPT_NAME={sqrt:'Wurzeln (√)',pow:'Potenzen (^)',fact:'Fakultät (!)'};
+
+/* rechnet eine Tokenliste aus; wirft Error mit Erklärung */
+function evaluate(tokens,opts={}){
   const t=[];
   for(const k of tokens){const l=t[t.length-1];if(k.t==='d'&&l&&l.t==='n')l.s+=k.v;else t.push(k.t==='d'?{t:'n',s:String(k.v)}:{t:'o',v:k.v})}
   if(!t.length)throw new Error('Gib zuerst eine Rechnung ein.');
   let p=0;const pk=()=>t[p],fail=m=>{throw new Error(m)};
-  const expr=()=>{let v=term();while(pk()&&(pk().v==='+'||pk().v==='−')){const o=t[p++].v;v=OPS[o](v,term())}return v};
-  const term=()=>{let v=fac();while(pk()&&(pk().v==='×'||pk().v==='÷')){const o=t[p++].v;v=OPS[o](v,fac());if(!v)fail('Durch 0 teilen geht nicht.')}return v};
-  const fac=()=>{const k=t[p];if(!k)fail('Die Rechnung ist noch nicht fertig.');
-    if(k.t==='n'){p++;if(pk()&&pk().v==='(')fail('Zwischen Zahl und Klammer fehlt ein Rechenzeichen.');return fr(+k.s)}
-    if(k.v==='('){p++;const v=expr();if(!pk()||pk().v!==')')fail('Eine Klammer wird nicht geschlossen.');p++;if(pk()&&(pk().t==='n'||pk().v==='('))fail('Nach einer Klammer fehlt ein Rechenzeichen.');return v}
-    if(k.v==='−'){p++;const v=fac();return fr(-v.n,v.d)}
+  const chk=v=>{if(!v)fail('Durch 0 teilen geht nicht.');if(Math.abs(v.n)>1e9||v.d>1e9)fail('Die Zahlen werden zu groß.');
+    if(!opts.neg&&v.n<0)fail(`Unterwegs entsteht die negative Zahl ${fmt(v)}. Negative Zahlen sind in diesem Spiel nicht erlaubt.`);return v};
+  const noGlue=()=>{const k=pk();if(k&&(k.t==='n'||k.v==='('||k.v==='√'))fail('Hier fehlt ein Rechenzeichen.')};
+  const expr=()=>{let v=term();while(pk()&&(pk().v==='+'||pk().v==='−')){const o=t[p++].v;v=chk(OPS[o](v,term()))}return v};
+  const term=()=>{let v=unary();while(pk()&&(pk().v==='×'||pk().v==='÷')){const o=t[p++].v;v=chk(OPS[o](v,unary()))}return v};
+  const unary=()=>{if(pk()&&pk().v==='−'){if(!opts.neg)fail('Ein Minus am Anfang ergibt eine negative Zahl. Das ist in diesem Spiel nicht erlaubt.');p++;const v=unary();return chk(fr(-v.n,v.d))}return power()};
+  const power=()=>{const b=postfix();if(pk()&&pk().v==='^'){p++;const e=unary();if(e.d!==1)fail('Die Hochzahl muss eine ganze Zahl sein.');const r=OPS['^'](b,e);if(!r)fail(b.n===0?'0 hoch 0 geht nicht.':'Die Zahlen werden zu groß.');return chk(r)}return b};
+  const postfix=()=>{let v=primary();while(pk()&&pk().v==='!'){p++;if(v.d!==1||v.n<0)fail('Fakultät (!) geht nur bei ganzen Zahlen ab 0.');if(v.n>10)fail('Fakultät (!) geht hier nur bis 10!.');v=FAC(v)}noGlue();return v};
+  const primary=()=>{const k=t[p];if(!k)fail('Die Rechnung ist noch nicht fertig.');
+    if(k.t==='n'){p++;return fr(+k.s)}
+    if(k.v==='('){p++;const v=expr();if(!pk()||pk().v!==')')fail('Eine Klammer wird nicht geschlossen.');p++;return v}
+    if(k.v==='√'){p++;const v=postfix();const r=SQRT(v);if(!r)fail(`Die Wurzel aus ${fmt(v)} geht nicht glatt auf.`);return chk(r)}
     fail(k.v===')'?'Da steht eine Klammer zu früh.':'Vor „'+k.v+'“ fehlt eine Zahl.')};
   const v=expr();if(p<t.length)fail(t[p].v===')'?'Da ist eine Klammer zu viel.':'Die Rechnung ist so nicht lesbar.');
   return v;
 }
-const tokText=(ts,sp)=>ts.map(k=>k.t==='d'?String(k.v):(sp&&'+−×÷'.includes(k.v)?' '+k.v+' ':k.v)).join('');
+const SPACED='+−×÷';
+const tokText=(ts,sp)=>ts.map(k=>k.t==='d'?String(k.v):(sp&&SPACED.includes(k.v)?' '+k.v+' ':k.v)).join('');
 const fmt=v=>v.d===1?String(v.n):v.n+'/'+v.d;
-/* prüft eine Rechnung (als Text ohne Leerzeichen) gegen Würfel und Zielzahl; null = ok, sonst Fehlermeldung */
-function verify(key,target,dice){
-  if(typeof key!=='string'||key.length>60||!/^[1-6+−×÷()]+$/.test(key))return 'Die Rechnung enthält ungültige Zeichen.';
+const pretty=key=>key.replace(/([+−×÷])/g,' $1 ');
+/* prüft eine Rechnung (Text ohne Leerzeichen); null = ok, sonst Fehlermeldung */
+function verify(key,target,dice,opts={}){
+  if(typeof key!=='string'||key.length>80||!/^[1-6+−×÷()^√!]+$/.test(key))return 'Die Rechnung enthält ungültige Zeichen.';
+  for(const c of key)if(OPT_SYM[c]&&!opts[OPT_SYM[c]])return OPT_NAME[OPT_SYM[c]]+' sind in diesem Spiel nicht erlaubt.';
   const toks=[...key].map(c=>/[1-6]/.test(c)?{t:'d',v:+c}:{t:'o',v:c});
   const ds=toks.filter(t=>t.t==='d').map(t=>t.v).sort().join(''),want=dice.slice().sort().join('');
-  if(ds.length<4)return `Du hast erst ${ds.length} von 4 Würfelzahlen benutzt. Alle vier müssen vorkommen.`;
-  if(ds!==want)return 'Benutze genau die vier Würfelzahlen, jede einmal.';
-  let v;try{v=evaluate(toks)}catch(e){return e.message}
+  if(ds.length<4)return `Du hast erst ${ds.length} von 4 Zahlen benutzt. Alle vier müssen vorkommen.`;
+  if(ds!==want)return 'Benutze genau die vier Zahlen von oben, jede einmal.';
+  let v;try{v=evaluate(toks,opts)}catch(e){return e.message}
   if(!(v.d===1&&v.n===target))return `Deine Rechnung ergibt ${fmt(v)}, nicht ${target}. Versuch es nochmal!`;
   return null;
 }
-const pretty=key=>key.replace(/([+−×÷])/g,' $1 ');
-function wrapped(s){if(s[0]!=='('||s[s.length-1]!==')')return false;let d=0;for(let i=0;i<s.length;i++){if(s[i]==='(')d++;else if(s[i]===')'){d--;if(d===0&&i<s.length-1)return false}}return true}
-const solveCache=new Map();
-/* alle (bis zu cap) Lösungen pro Zahl 1–25 */
-function solve(dice,cap=6){
-  const key=dice.slice().sort().join('')+'|'+cap;if(solveCache.has(key))return solveCache.get(key);
-  const sol={};const perms=new Set();
-  const perm=(a,c)=>{if(!a.length){perms.add(c.join(''));return}for(let i=0;i<a.length;i++)perm(a.filter((_,j)=>j!==i),c.concat(a[i]))};
-  perm(dice,[]);
-  const seen=new Set();
-  const rec=items=>{
-    if(items.length===1){const v=items[0];if(v.d===1&&v.n>=1&&v.n<=25){const a=sol[v.n]||(sol[v.n]=[]);const s=wrapped(v.s)?v.s.slice(1,-1):v.s;if(a.length<cap&&!a.includes(s))a.push(s)}return}
-    for(let i=0;i<items.length;i++)for(let j=0;j<items.length;j++){if(i===j)continue;
-      const a=items[i],b=items[j],rest=items.filter((_,k)=>k!==i&&k!==j);
-      for(const o of ['+','−','×','÷']){if((o==='+'||o==='×')&&i>j)continue;const r=OPS[o](a,b);if(!r)continue;r.s='('+a.s+' '+o+' '+b.s+')';rec(rest.concat(r))}}
-  };
-  for(const p of perms){for(let m=0;m<8;m++){const nums=[];let s=p[0];for(let i=1;i<4;i++){if(m>>(i-1)&1)s+=p[i];else{nums.push(s);s=p[i]}}nums.push(s);
-    const k=nums.slice().sort().join(',');if(seen.has(k))continue;seen.add(k);rec(nums.map(x=>{const f=fr(+x);f.s=x;return f}))}}
-  solveCache.set(key,sol);return sol;
+
+/* Rechenbaum als Text mit möglichst wenigen Klammern */
+const PREC={'+':1,'−':1,'×':2,'÷':2,'^':3};
+const prec=x=>x.t==='n'?5:x.t==='u'?4:PREC[x.o];
+function show(x){
+  if(x.t==='n')return x.s;
+  if(x.t==='u'){const inner=x.a.t==='n'?x.a.s:'('+show(x.a)+')';return x.o==='√'?'√'+inner:inner+'!'}
+  let L=show(x.a),R=show(x.b);const P=PREC[x.o];
+  if(prec(x.a)<P||(x.o==='^'&&prec(x.a)<=3))L='('+L+')';
+  if(prec(x.b)<P||(prec(x.b)===P&&(x.o==='−'||x.o==='÷')))R='('+R+')';
+  return L+x.o+R;
 }
-const solvable=d=>Object.keys(solve(d)).length;
+/* vertauscht zufällig Summanden/Faktoren – für die Computer-Teams */
+function shuffleTree(x){
+  if(x.t==='n')return x;
+  if(x.t==='u')return{...x,a:shuffleTree(x.a)};
+  const a=shuffleTree(x.a),b=shuffleTree(x.b);
+  return (x.o==='+'||x.o==='×')&&Math.random()<.5?{...x,a:b,b:a}:{...x,a,b};
+}
+
+/* Löser: für jede Zahl 1–25 bis zu 5 Rechenwege, der einfachste zuerst */
+const COST={'+':1,'−':1.3,'×':1.6,'÷':2.2,'^':3,'√':3,'!':3};
+const solveCache=new Map();
+const optKey=o=>[o.neg,o.sqrt,o.pow,o.fact].map(x=>x?1:0).join('');
+function solve(dice,opts={}){
+  const key=dice.slice().sort().join('')+'|'+optKey(opts);
+  if(solveCache.has(key))return solveCache.get(key);
+  const FULL=15,vals=Array.from({length:16},()=>new Map()),finals={},big=new Map();
+  const ok=v=>v&&Math.abs(v.n)<=1e6&&v.d<=1000&&(opts.neg||v.n>=0);
+  const addFinal=node=>{const n=node.v.n,a=finals[n]||(finals[n]=[]),s=show(node);
+    if(a.some(x=>x.s===s))return;a.push({s,c:node.c+.5*(s.split('(').length-1),node});a.sort((x,y)=>x.c-y.c);if(a.length>5)a.pop()};
+  const put=(mask,node)=>{
+    const v=node.v;if(!ok(v))return;
+    if(mask===FULL){
+      if(v.d!==1)return;
+      if(v.n>=1&&v.n<=25)addFinal(node);
+      else if(opts.sqrt&&v.n>25&&v.n<=625&&isqrt(v.n)>0){const o=big.get(v.n);if(!o||node.c<o.c)big.set(v.n,node)}
+      return;
+    }
+    const k=v.n+'/'+v.d,o=vals[mask].get(k);if(!o||node.c<o.c)vals[mask].set(k,node);
+  };
+  const unaries=(node,cb)=>{
+    if(opts.sqrt&&node.v.n>1){const r=SQRT(node.v);if(r)cb({t:'u',o:'√',a:node,v:r,c:node.c+COST['√']})}
+    if(opts.fact&&node.v.d===1&&node.v.n>=3&&node.v.n<=10)cb({t:'u',o:'!',a:node,v:FAC(node.v),c:node.c+COST['!']});
+  };
+  const masks=[...Array(16).keys()].slice(1).sort((a,b)=>pc(a)-pc(b));
+  function pc(m){let c=0;while(m){c+=m&1;m>>=1}return c}
+  for(const mask of masks){
+    const idx=[0,1,2,3].filter(i=>mask>>i&1);
+    // Ziffern zusammenziehen
+    const seen=new Set();
+    const perm=(rest,cur)=>{if(!rest.length){const s=cur.map(i=>dice[i]).join('');if(!seen.has(s)){seen.add(s);put(mask,{t:'n',s,v:fr(+s),c:1.1*(s.length-1)})}return}
+      rest.forEach((i,j)=>perm(rest.filter((_,k)=>k!==j),cur.concat(i)))};
+    perm(idx,[]);
+    if(idx.length>1){
+      for(let A=(mask-1)&mask;A>0;A=(A-1)&mask){const B=mask^A;if(!B)continue;
+        const xs=[...vals[A].values()],ys=[...vals[B].values()];
+        for(const x of xs)for(const y of ys){
+          const ops=A<B?['+','×','−','÷']:['−','÷'];if(opts.pow)ops.push('^');
+          for(const o of ops){const r=OPS[o](x.v,y.v);if(!r)continue;
+            put(mask,{t:'b',o,a:x,b:y,v:r,c:x.c+y.c+COST[o]+(r.d!==1?1.5:0)+(r.n<0?1.5:0)+Math.abs(r.n)/1000})}
+        }}
+    }
+    if(mask!==FULL){for(const node of [...vals[mask].values()])unaries(node,u=>put(mask,u))}
+    else{
+      for(const n of Object.keys(finals))for(const f of finals[n].slice())unaries(f.node,u=>{if(u.v.d===1&&u.v.n>=1&&u.v.n<=25)addFinal(u)});
+      for(const node of big.values())unaries(node,u=>{if(u.v.d===1&&u.v.n>=1&&u.v.n<=25)addFinal(u)});
+    }
+  }
+  solveCache.set(key,finals);return finals;
+}
+const solvable=(d,o)=>Object.keys(solve(d,o)).length;
+const easiest=(d,o,n)=>{const a=solve(d,o)[n];return a&&a[0]?a[0].s:null};
 /* ---------- /CORE ---------- */
 
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const LINES=[...[0,1,2,3,4].map(r=>[0,1,2,3,4].map(c=>r*5+c)),...[0,1,2,3,4].map(c=>[0,1,2,3,4].map(r=>r*5+c)),[0,6,12,18,24],[4,8,12,16,20]];
-const PIPS={1:[4],2:[2,6],3:[2,4,6],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
-const dieSVG=v=>`<span class="dn">${v||''}</span>`;
+const dieHTML=v=>`<span class="dn">${v||''}</span>`;
 const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
 const hash=s=>{let h=5381;for(const c of s)h=(h*33+c.codePointAt(0))>>>0;return h.toString(36)};
 const cleanName=n=>String(n||'').trim().replace(/\s+/g,' ').slice(0,24);
@@ -318,18 +413,20 @@ const params=new URLSearchParams(location.search);
 const inClaude=!!(window.claude&&typeof window.claude.use==='function');
 
 /* ---------- validation ---------- */
+const cleanOpts=o=>{o=o&&typeof o==='object'?o:{};return{neg:!!o.neg,sqrt:!!o.sqrt,pow:!!o.pow,fact:!!o.fact}};
 const validGame=g=>!!g&&typeof g.id==='string'&&/^[a-z0-9]{4,30}$/.test(g.id)&&Array.isArray(g.dice)&&g.dice.length===4&&g.dice.every(v=>Number.isInteger(v)&&v>=1&&v<=6)&&typeof g.endsAt==='number'&&typeof g.startedAt==='number';
 const validEntry=e=>!!e&&Number.isInteger(e.target)&&e.target>=1&&e.target<=25&&typeof e.key==='string'&&typeof e.expr==='string'&&typeof e.team==='string';
 const validTeams=a=>(Array.isArray(a)?a:[]).filter(t=>t&&typeof t.name==='string');
+const gOpts=()=>cleanOpts(S.game&&S.game.opts);
 
 /* ---------- game state switching ---------- */
 let unE=null,unT=null,subId=null;
 function dropSubs(){unE&&unE();unT&&unT();unE=unT=null;subId=null}
 function setGame(g){
-  S.game=validGame(g)?g:null;
+  S.game=validGame(g)?{...g,opts:cleanOpts(g.opts)}:null;
   const id=S.game?S.game.id:null;
   if(id!==subId){
-    subId=id;S.primed=S.mode!=='db'&&S.mode!=='client';S.prevCnt=null;S.prevLines=null;
+    subId=id;S.primed=S.mode!=='db'&&S.mode!=='client';if(id){$('#result').hidden=true;$('#calc').hidden=true}S.prevCnt=null;S.prevLines=null;
     if(S.mode==='db'){unE&&unE();unT&&unT();unE=unT=null;S.entries=[];S.teams=[];
       if(id){
         unE=S.db.collection('games/'+id+'/entries').onSnapshot(q=>{S.entries=q.docs.map(d=>d.data()).filter(validEntry);if(!S.primed){S.primed=true;S.prevCnt=null}render()},()=>note('Die Einträge können gerade nicht geladen werden.'));
@@ -350,13 +447,14 @@ function hostAddEntry(e){
   if(over().over)return 'Die Zeit ist schon um.';
   const team=cleanName(e.team);if(!team)return 'Wähle zuerst dein Team.';
   const target=+e.target;if(!Number.isInteger(target)||target<1||target>25)return 'Ungültige Zahl.';
-  const err=verify(e.key,target,g.dice);if(err)return err;
+  const err=verify(e.key,target,g.dice,gOpts());if(err)return err;
   if(S.entries.some(x=>x.target===target&&x.key===e.key))return `Diese Rechnung steht schon bei der ${target}. Findest du eine andere?`;
   S.entries.push({target,key:e.key,expr:pretty(e.key),team,at:Date.now()});
   if(!S.teams.some(t=>t.name===team))S.teams.push({name:team});
   commit();return null;
 }
 function hostAddTeam(name){name=cleanName(name);if(name&&!S.teams.some(t=>t.name===name)){S.teams.push({name});commit()}}
+const connectedNames=()=>[...new Set([...S.conns].map(c=>c.wbbName).filter(Boolean))];
 
 /* ---------- PeerJS ---------- */
 let peer=null,conn=null,reconnectT=null;const pending=new Map();
@@ -374,10 +472,9 @@ async function startHost(){
   S.code=(st&&typeof st.code==='string'&&/^[A-Z0-9]{4}$/.test(st.code))?st.code:newCode();
   if(st){S.entries=(st.entries||[]).filter(validEntry);S.teams=validTeams(st.teams)}
   setGame(st&&st.game);save();
-  note('Verbinde mit dem Vermittlungsserver …');
-  try{await loadPeer()}catch(e){note('Die Verbindungs-Bibliothek konnte nicht geladen werden. Ist das Gerät online?');return}
-  openHostPeer();
   if(!S.game||over().over)openSetup();
+  try{await loadPeer()}catch(e){note('Die Verbindungs-Bibliothek konnte nicht geladen werden. Ist das Gerät online?');render();return}
+  openHostPeer();
 }
 function openHostPeer(){
   if(peer)try{peer.destroy()}catch(e){}
@@ -388,7 +485,7 @@ function openHostPeer(){
     c.on('open',()=>{S.conns.add(c);try{c.send(stateMsg())}catch(e){}render()});
     c.on('data',m=>{
       if(!m||typeof m!=='object')return;
-      if(m.type==='hello'){c.wbbName=cleanName(m.name);hostAddTeam(c.wbbName);try{c.send(stateMsg())}catch(e){}}
+      if(m.type==='hello'){c.wbbName=cleanName(m.name);hostAddTeam(c.wbbName);try{c.send(stateMsg())}catch(e){}render()}
       if(m.type==='entry'&&m.entry){const err=hostAddEntry({target:m.entry.target,key:m.entry.key,team:c.wbbName||m.entry.team});try{c.send({type:'ack',id:m.id,err})}catch(e){}}
     });
     const gone=()=>{S.conns.delete(c);render()};c.on('close',gone);c.on('error',gone);
@@ -396,7 +493,6 @@ function openHostPeer(){
   peer.on('disconnected',()=>{S.online=false;render();setTimeout(()=>{try{peer.reconnect()}catch(e){}},2000)});
   peer.on('error',err=>{
     if(err.type==='unavailable-id'){
-      // Code ist (noch) belegt, z. B. direkt nach dem Neuladen. Kurz warten, sonst neuen Code nehmen.
       if(++hostTries<=4){note('Code '+S.code+' wird noch freigegeben … einen Moment.');setTimeout(openHostPeer,3000)}
       else{hostTries=0;S.code=newCode();save();note('Neuer Code: '+S.code);openHostPeer()}
     }else if(['network','server-error','socket-error','socket-closed'].includes(err.type)){S.online=false;note('Keine Verbindung zum Vermittlungsserver. Versuche es weiter …');render();setTimeout(openHostPeer,5000)}
@@ -418,14 +514,14 @@ function retryClient(ms){clearTimeout(reconnectT);reconnectT=setTimeout(()=>{if(
 function connectClient(){
   if(conn)try{conn.close()}catch(e){}
   const c=peer.connect(PEER_PREFIX+S.code,{reliable:true});conn=c;
-  c.on('open',()=>{note('');c.send({type:'hello',name:S.name})});
+  c.on('open',()=>{note('');c.send({type:'hello',name:S.name});render()});
   c.on('data',m=>{
     if(!m||typeof m!=='object')return;
     if(m.type==='state'){
       if(typeof m.now==='number')S.offset=m.now-Date.now();
       S.entries=(Array.isArray(m.entries)?m.entries:[]).filter(validEntry);S.teams=validTeams(m.teams);
       const first=!S.primed;setGame(m.game);
-      if(first&&S.game){S.primed=true;S.prevCnt=null;S.prevLines=null;render()}
+      if(first){S.primed=true;S.prevCnt=null;S.prevLines=null;render()}
     }
     if(m.type==='ack'&&pending.has(m.id)){pending.get(m.id)(typeof m.err==='string'?m.err:null);pending.delete(m.id)}
   });
@@ -470,13 +566,13 @@ function startLocalLike(mode){
 let botNext={};
 setInterval(()=>{
   if(S.mode!=='demo'||!S.bots||!S.game||over().over)return;
-  const now=Date.now(),sol=solve(S.game.dice);
+  const now=Date.now(),sol=solve(S.game.dice,gOpts());
   for(const b of BOTS){
     if(!botNext[b]){botNext[b]=now+8000+Math.random()*15000;continue}
     if(now<botNext[b])continue;
     botNext[b]=now+12000+Math.random()*25000;
-    const opts=[];for(const n in sol)for(const ex of sol[n]){const key=ex.replace(/ /g,'');if(!S.entries.some(e=>e.target===+n&&e.key===key))opts.push([+n,key])}
-    // Computer-Teams bevorzugen noch offene Zahlen
+    const opts=[];
+    for(const n in sol)for(const f of sol[n])for(let k=0;k<3;k++){const key=show(k?shuffleTree(f.node):f.node);if(!S.entries.some(e=>e.target===+n&&e.key===key)&&!opts.some(o=>o[0]===+n&&o[1]===key))opts.push([+n,key])}
     const open=opts.filter(([n])=>!S.entries.some(e=>e.target===n)),pool=open.length&&Math.random()<.7?open:opts;
     if(pool.length){const [n,key]=pool[Math.floor(Math.random()*pool.length)];hostAddEntry({target:n,key,team:b})}
   }
@@ -487,7 +583,7 @@ function showStart(){
   const code=(params.get('code')||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,4);
   $('#codeWrap').hidden=inClaude&&!!S.db;
   $('#startTeacher').hidden=inClaude&&!!S.db&&!S.canEdit;
-  $('#teacherHint').textContent=inClaude&&S.db?'Zeigt Spielfeld, Zähler und Teams für die Tafel.':'Öffnet das Spielfeld für die Tafel und zeigt einen Code, mit dem die Klasse beitritt.';
+  $('#teacherHint').textContent=inClaude&&S.db?'Zeigt Spielfeld, Zähler und Teams für die Tafel.':'Öffnet das Spielfeld für die Tafel und zeigt sofort den Code, mit dem die Klasse beitritt.';
   if(code)$('#joinCode').value=code;
   $('#joinName').value=params.get('name')||S.name;
   $('#startNote').textContent=inClaude&&!S.db?'Mehrere Geräte gehen hier nicht – nutze dafür die Datei auf GitHub Pages.':'';
@@ -530,17 +626,23 @@ const canPlayNow=D=>!!S.game&&!D.over&&(S.role==='player'||S.role==='local');
 /* ---------- render ---------- */
 function note(t){$('#note').textContent=t}
 let lastDiceKey='';
+function renderRules(){
+  const o=S.game?gOpts():{};
+  const extra=[o.sqrt&&'<b>√</b> Wurzel: √9 = 3, √16 = 4',o.pow&&'<b>^</b> hoch: 2^3 = 2·2·2 = 8',o.fact&&'<b>!</b> Fakultät: 4! = 1·2·3·4 = 24'].filter(Boolean);
+  $('#ruleExtra').hidden=!extra.length;$('#ruleExtra').innerHTML='Außerdem erlaubt: '+extra.join(' · ');
+  $('#ruleNeg').hidden=!!o.neg;
+}
 function render(){
   const g=S.game,D=over();
   const dk=g?g.id+g.dice.join(''):'none';
-  if(dk!==lastDiceKey){lastDiceKey=dk;$('#dice').innerHTML=(g?g.dice:[0,0,0,0]).map(v=>`<div class="die ${g?'roll':'blank'}" role="img" aria-label="${v||'?'}">${dieSVG(v)}</div>`).join('')}
+  if(dk!==lastDiceKey){lastDiceKey=dk;$('#dice').innerHTML=(g?g.dice:[0,0,0,0]).map(v=>`<div class="die ${g?'roll':'blank'}" role="img" aria-label="${v||'?'}">${dieHTML(v)}</div>`).join('')}
   $('#sFound').textContent=D.found;$('#sOpen').textContent=25-D.found;$('#sBingo').textContent=D.lines.length;
-  tick();
+  tick();renderRules();
   const lineCells=new Set();D.lines.forEach(i=>LINES[i].forEach(x=>lineCells.add(x)));
   const clickable=!!g&&(canPlayNow(D)||isTeacher()||D.over);
   const prev=S.primed&&S.prevCnt;
   $('#board').innerHTML=Array.from({length:25},(_,i)=>{const n=i+1,c=D.cnt[n];
-    const cls=['cell',c?'r'+Math.min(c,3):'',lineCells.has(i)?'line':'',prev&&c>prev[n]?'pop':''].join(' ');
+    const cls=['cell',lineCells.has(i)?'line':'',prev&&c>prev[n]?'pop':''].join(' ');
     return `<button class="${cls}" data-n="${n}" ${clickable?'':'disabled'} aria-label="${n}${c?', '+c+' Lösung'+(c>1?'en':''):', offen'}"><span class="num">${n}</span>${[0,1,2].slice(0,Math.min(c,3)).map(k=>'<i class="ring k'+k+'"></i>').join('')}${c>1?`<span class="badge">×${c}</span>`:''}</button>`}).join('');
   if(S.primed&&g){
     if(S.prevLines&&D.lines.some(i=>!S.prevLines.includes(i)))toast('BINGO!',true);
@@ -549,8 +651,8 @@ function render(){
   // Leiste
   let bar='';
   if(S.mode==='host'){
-    const link=joinLink();
-    bar=`<span class="who">Code <span class="code">${esc(S.code)}</span> &nbsp;${S.online?S.conns.size+' Gerät'+(S.conns.size===1?'':'e')+' verbunden':'verbinde …'}</span><button class="btn" id="copyLink" title="${esc(link)}">Link kopieren</button><button class="btn" id="testTab">Als Schüler testen</button>`;
+    const link=joinLink(),n=S.conns.size;
+    bar=`<span class="who">Code <span class="code">${esc(S.code)}</span> &nbsp;${S.online?n+' Gerät'+(n===1?'':'e')+' verbunden':'verbinde …'}</span><button class="btn" id="copyLink" title="${esc(link)}">Link kopieren</button><button class="btn" id="testTab">Als Schüler testen</button>`;
   }else if(S.mode==='client')bar=`<span class="who">Spiel <b>${esc(S.code)}</b> · du spielst als <b>${esc(S.name)}</b></span>`;
   else if(S.mode==='db'&&S.role==='player')bar=`<span class="who">Du spielst als <b>${esc(S.name)}</b></span>`;
   else if(S.mode==='demo')bar=`<span class="who">Testmodus · du spielst als <b>${esc(S.name)}</b></span><button class="btn" id="botBtn">Computer-Teams: ${S.bots?'an':'aus'}</button>`;
@@ -560,9 +662,9 @@ function render(){
   if(S.mode)bar+=`<button class="btn" id="menuBtn">Menü</button>`;
   if(hasControls()){if(g&&!D.over)bar+=`<button class="btn" id="endBtn">Spiel beenden</button>`;bar+=`<button class="btn solid" id="newBtn">Neues Spiel</button>`}
   $('#bar').innerHTML=bar;
-  const startNote=hasControls()?'Klicke auf „Neues Spiel“, um zu würfeln und zu starten.':'Warte, bis die Lehrkraft ein Spiel startet.';
-  if(S.mode&&!g&&(S.mode!=='db'||S.loaded)&&(S.mode!=='client'||S.primed||(conn&&conn.open)))note(startNote);
-  else if(g&&($('#note').textContent.startsWith('Klicke auf')||$('#note').textContent.startsWith('Warte')))note('');
+  const waitNote=hasControls()?'Klicke auf „Neues Spiel“, um die Einstellungen zu wählen und zu starten.':'Du bist dabei! Warte, bis die Lehrkraft die Zeit startet.';
+  if(S.mode&&!g&&(S.mode!=='db'||S.loaded)&&(S.mode!=='client'||S.primed))note(waitNote);
+  else if(g&&($('#note').textContent.startsWith('Klicke auf')||$('#note').textContent.startsWith('Du bist dabei')))note('');
   $('#modeNote').textContent={local:'Ein Gerät für alle: Bei jeder Rechnung wird das Team ausgewählt.',demo:'Testmodus: Drei Computer-Teams tragen nach und nach Lösungen ein, damit du siehst, wie sich das Spielfeld füllt. Nichts davon geht an andere Geräte.',host:'Die Schüler:innen öffnen dieselbe Seite und geben den Code ein. Diese Seite bitte während des Spiels offen lassen – sie ist der Spielserver.'}[S.mode]||'';
   // Teams
   const tm=new Map();
@@ -575,6 +677,7 @@ function render(){
   $('#teamList').innerHTML=rows.map(([n])=>`<option value="${esc(n)}">`).join('');
   if(g&&D.over&&S.primed&&S.resultShown!==g.id){S.resultShown=g.id;showResult(D)}
   if(!$('#calc').hidden)renderCalc();
+  if(!$('#setup').hidden)renderLobby();
 }
 function joinLink(){return location.origin+location.pathname+'?code='+encodeURIComponent(S.code)}
 function tick(){
@@ -604,40 +707,61 @@ $('#board').onclick=e=>{const b=e.target.closest('.cell');if(b&&!b.disabled)open
 document.addEventListener('click',e=>{const c=e.target.closest('[data-close]');if(c)$('#'+c.dataset.close).hidden=true});
 
 /* ---------- setup ---------- */
-const setup={dice:[1,2,3,4],dup:false,only:true,min:15};
-function rand4(dup){if(dup)return Array.from({length:4},()=>1+Math.floor(Math.random()*6));const a=[1,2,3,4,5,6];for(let i=5;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a.slice(0,4)}
-function roll(){let best=null;for(let t=0;t<(setup.only?60:1);t++){const d=rand4(setup.dup),k=solvable(d);if(!best||k>best.k)best={d,k};if(k===25)break}setup.dice=best.d;drawSetup(true)}
-function drawSetup(anim){
-  $('#setDice').innerHTML=setup.dice.map((v,i)=>`<button class="die${anim?' roll':''}" data-i="${i}" aria-label="Würfel ${i+1}: ${v}">${dieSVG(v)}</button>`).join('');
-  const k=solvable(setup.dice);
-  $('#solv').textContent=`Mit diesen Zahlen sind ${k} von 25 Ergebnissen lösbar.`;
-  $('#solv').style.color=k===25?'var(--ok)':'var(--bad)';
-  $('#setupWarn').textContent=S.game&&!over().over?'Achtung: Das laufende Spiel wird dabei beendet.':'';
+const setup={dice:null,min:15,opts:{dup:false,neg:false,sqrt:false,pow:false,fact:false}};
+const OPT_IDS={dup:'optDup',neg:'optNeg',sqrt:'optSqrt',pow:'optPow',fact:'optFact'};
+function renderLobby(){
+  const host=S.mode==='host';$('#lobby').hidden=!host;if(!host)return;
+  $('#lobbyCode').textContent=S.code||'----';
+  const names=connectedNames();
+  $('#lobbyCount').textContent=!S.online?'Verbinde mit dem Vermittlungsserver …':names.length?names.length+' verbunden':'Noch niemand verbunden – die Klasse kann jetzt beitreten.';
+  $('#lobbyNames').innerHTML=names.map(n=>`<span>${esc(n)}</span>`).join('');
 }
+function rand4(dup){if(dup)return Array.from({length:4},()=>1+Math.floor(Math.random()*6));const a=[1,2,3,4,5,6];for(let i=5;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a.slice(0,4)}
+function generate(){
+  const o=setup.opts;let found=null;
+  for(let t=0;t<400&&!found;t++){const d=rand4(o.dup);if(solvable(d,o)===25)found=d}
+  setup.dice=found;drawSetup(true);
+}
+function drawSetup(anim){
+  const d=setup.dice;
+  $('#genOut').hidden=!d&&!setup.failed;
+  if(d){
+    $('#setDice').innerHTML=d.map(v=>`<div class="die${anim?' roll':''}">${dieHTML(v)}</div>`).join('');
+    $('#solv').textContent='Geprüft: Alle 25 Ergebnisse sind mit diesen Zahlen lösbar.';$('#solv').style.color='var(--ok)';
+  }
+  $('#go').disabled=!d;
+  $('#setupWarn').textContent=S.game&&!over().over?'Achtung: Das laufende Spiel wird beim Start beendet.':'';
+}
+function readOpts(){for(const k in OPT_IDS)setup.opts[k]=$('#'+OPT_IDS[k]).checked}
 function openSetup(){
   const lo=S.mode==='demo'?2:10;
-  if(S.game){setup.min=S.game.minutes||setup.min;setup.dup=!!S.game.allowDup}
+  if(S.game){setup.min=S.game.minutes||setup.min}
   if(S.mode==='demo'&&!S.game)setup.min=5;
   setup.min=Math.max(lo,Math.min(30,setup.min));
-  $('#optMin').min=lo;$('#optDup').checked=setup.dup;$('#optOnly').checked=setup.only;$('#optMin').value=setup.min;$('#minLbl').textContent=setup.min+' min';
-  $('#setup').hidden=false;roll();
+  $('#optMin').min=lo;$('#optMin').value=setup.min;$('#minLbl').textContent=setup.min+' min';
+  for(const k in OPT_IDS)$('#'+OPT_IDS[k]).checked=setup.opts[k];
+  setup.dice=null;$('#gen').textContent='Zahlen generieren';
+  $('#setup').hidden=false;drawSetup(false);renderLobby();
 }
-$('#reroll').onclick=roll;
-$('#optDup').onchange=e=>{setup.dup=e.target.checked;roll()};
-$('#optOnly').onchange=e=>{setup.only=e.target.checked;if(setup.only)roll()};
+for(const k in OPT_IDS)$('#'+OPT_IDS[k]).onchange=()=>{readOpts();if(setup.dice){setup.dice=null;drawSetup(false);$('#setupWarn').textContent='Einstellungen geändert – bitte neue Zahlen generieren.'}};
 $('#optMin').oninput=e=>{setup.min=+e.target.value;$('#minLbl').textContent=setup.min+' min'};
-$('#setDice').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const i=+b.dataset.i;let v=setup.dice[i];
-  for(let s=0;s<6;s++){v=v%6+1;if(setup.dup||!setup.dice.some((x,j)=>j!==i&&x===v))break}setup.dice[i]=v;drawSetup(false)};
+$('#gen').onclick=()=>{readOpts();$('#gen').disabled=true;$('#gen').textContent='Suche passende Zahlen …';
+  setTimeout(()=>{generate();$('#gen').disabled=false;$('#gen').textContent=setup.dice?'Andere Zahlen generieren':'Zahlen generieren';
+    if(!setup.dice)$('#setupWarn').textContent='Keine passenden Zahlen gefunden – bitte nochmal versuchen oder „Gleiche Zahlen“ erlauben.'},30)};
 $('#go').onclick=async()=>{
-  const now=Date.now();
-  const g={id:now.toString(36)+Math.random().toString(36).slice(2,6),dice:setup.dice.slice(),allowDup:setup.dup,minutes:setup.min,startedAt:now,endsAt:now+setup.min*60000,status:'running'};
+  if(!setup.dice)return;
+  const now=Date.now(),o=setup.opts;
+  const g={id:now.toString(36)+Math.random().toString(36).slice(2,6),dice:setup.dice.slice(),allowDup:o.dup,opts:{neg:o.neg,sqrt:o.sqrt,pow:o.pow,fact:o.fact},minutes:setup.min,startedAt:now,endsAt:now+setup.min*60000,status:'running'};
   $('#go').disabled=true;
   try{
     if(S.mode==='db')await S.db.doc('bingo/game').set(g);
-    else{S.entries=[];S.teams=S.teams.map(t=>({name:t.name}));botNext={};setGame(g);commit()}
+    else{
+      S.entries=[];
+      S.teams=S.mode==='host'?connectedNames().map(name=>({name})):S.teams.map(t=>({name:t.name}));
+      botNext={};setGame(g);commit();
+    }
     $('#setup').hidden=true;$('#result').hidden=true;toast('Los geht’s! '+setup.min+' Minuten.');
-  }catch(e){toast('Nur wer die Seite bearbeiten darf, kann ein Spiel starten.')}
-  $('#go').disabled=false;
+  }catch(e){toast('Nur wer die Seite bearbeiten darf, kann ein Spiel starten.');$('#go').disabled=false}
 };
 async function endGame(){
   if(!S.game)return;
@@ -650,7 +774,11 @@ async function endGame(){
 function showResult(D){
   const g=S.game;let h;
   if(D.won)h=`<h2 style="margin:0">Geschafft!</h2><p class="big">25/25</p><p>Ihr habt alle Zahlen in <b>${mmss(D.wonAt-g.startedAt)}</b> gefunden – mit ${D.lines.length} Bingos und ${S.entries.length} Rechnungen.</p>`;
-  else h=`<h2 style="margin:0">Die Zeit ist um!</h2><p class="big">${D.found}/25</p><p>${D.found} Zahl${D.found===1?"":"en"} gefunden, ${D.lines.length} Bingo${D.lines.length===1?'':'s'}, ${S.entries.length} Rechnungen insgesamt. Klicke auf ein Feld, um die Lösungen zu sehen.</p>`;
+  else{
+    h=`<h2 style="margin:0">Die Zeit ist um!</h2><p class="big">${D.found}/25</p><p>${D.found} Zahl${D.found===1?'':'en'} gefunden, ${D.lines.length} Bingo${D.lines.length===1?'':'s'}, ${S.entries.length} Rechnungen insgesamt.</p>`;
+    const miss=[];for(let n=1;n<=25;n++)if(!D.cnt[n])miss.push(n);
+    h+=`<div class="missing"><h3>Nicht gefunden – so wäre es gegangen:</h3>${miss.map(n=>{const s=easiest(g.dice,gOpts(),n);return `<div><b>${n}</b><span>${s?esc(pretty(s))+' = '+n:'mit diesen Zahlen nicht lösbar'}</span></div>`}).join('')}</div>`;
+  }
   h+=`<div class="acts"><button class="btn" data-close="result">Spielfeld ansehen</button>${hasControls()?'<button class="btn primary" id="resNew">Neues Spiel</button>':''}</div>`;
   $('#resBody').innerHTML=h;$('#result').hidden=false;
   const b=$('#resNew');if(b)b.onclick=()=>{$('#result').hidden=true;openSetup()};
@@ -664,36 +792,45 @@ function openCalc(n){cur.n=n;cur.tokens=[];$('#cMsg').textContent='';$('#cMsg').
   if(!$('#cPlay').hidden)(S.mode==='local'&&!$('#cTeam').value?$('#cTeam'):$('#cCheck')).focus();
 }
 function renderCalc(){
-  const g=S.game,D=over(),n=cur.n,canPlay=canPlayNow(D);
+  const g=S.game,D=over(),n=cur.n,canPlay=canPlayNow(D),o=gOpts();
   $('#cTitle').textContent=canPlay?'Finde die '+n:'Die '+n;
   $('#cPlay').hidden=!canPlay;$('#cTeamWrap').hidden=S.mode!=='local';
   if(canPlay){
     const used=new Set(cur.tokens.filter(t=>t.t==='d').map(t=>t.i));
     $('#cDice').innerHTML=g.dice.map((v,i)=>`<button class="key d" data-i="${i}" ${used.has(i)?'disabled':''}>${v}</button>`).join('');
-    $('#cDisp').innerHTML=cur.tokens.length?esc(tokText(cur.tokens,true)):'<span class="ph">Tippe auf die Würfelzahlen und Rechenzeichen.</span>';
+    const ops=[['(','('],[')',')'],['+','+'],['−','−'],['×','×'],['÷','÷']];
+    if(o.sqrt)ops.push(['√','√']);if(o.pow)ops.push(['^','x<sup>y</sup>']);if(o.fact)ops.push(['!','!']);
+    const extra=ops.length%4===0?4:4-ops.length%4; // Zurück füllt die Reihe auf
+    const ok=ops.map(([v,l])=>`<button class="key op" data-op="${v}" title="${v==='^'?'hoch':v==='√'?'Wurzel':v==='!'?'Fakultät':v}">${l}</button>`).join('');
+    const html=ok+`<button class="key wide" data-op="back" style="grid-column:span ${extra}">⌫ Zurück</button>`;
+    if($('#cOps').dataset.k!==html){$('#cOps').innerHTML=html;$('#cOps').dataset.k=html}
+    $('#cDisp').innerHTML=cur.tokens.length?esc(tokText(cur.tokens,true)):'<span class="ph">Tippe auf die Zahlen und Rechenzeichen.</span>';
   }
   const list=S.entries.filter(e=>e.target===n).sort((a,b)=>(a.at||0)-(b.at||0));
   const showList=isTeacher()||D.over;
+  const way=g?easiest(g.dice,o,n):null;
+  const wayHTML=way?`<p class="hint">${esc(pretty(way))} = ${n}</p>`:`<p class="small">Mit diesen Zahlen ist die ${n} nicht lösbar.</p>`;
   let h='';
-  if(showList&&list.length)h=`<div class="sols"><h3>${list.length} Lösung${list.length>1?'en':''}</h3><ul>${list.map(e=>`<li><b>${esc(e.expr)} = ${n}</b><span>${esc(e.team)}</span></li>`).join('')}</ul></div>`;
-  else if(!showList&&list.length)h=`<p class="small">Für die ${n} gibt es schon ${list.length} Lösung${list.length>1?'en':''}. Eine weitere, andere Rechnung zählt auch!</p>`;
-  if((isTeacher()||D.over)&&g&&!list.length){const s=(solve(g.dice)[n]||[])[0];
-    h+=`<div class="sols"><h3>Noch offen</h3>${s?`<details><summary>Lösungsidee zeigen</summary><p class="hint">${esc(s)} = ${n}</p></details>`:'<p class="small">Mit diesen Würfeln ist die '+n+' nicht lösbar.</p>'}</div>`}
+  if(g&&(S.role==='teacher'||D.over))h+=`<div class="sols"><h3>Einfachster Rechenweg</h3>${wayHTML}</div>`;
+  else if(g&&S.role==='local')h+=`<div class="sols"><details><summary>Rechenweg für die Lehrkraft</summary>${wayHTML}</details></div>`;
+  if(showList&&list.length)h+=`<div class="sols"><h3>${list.length} Lösung${list.length>1?'en':''} der Klasse</h3><ul>${list.map(e=>`<li><b>${esc(e.expr)} = ${n}</b><span>${esc(e.team)}</span></li>`).join('')}</ul></div>`;
+  else if(!showList&&list.length)h+=`<p class="small">Für die ${n} gibt es schon ${list.length} Lösung${list.length>1?'en':''}. Eine weitere, andere Rechnung zählt auch!</p>`;
+  else if(S.role==='teacher'&&g&&!D.over)h+=`<p class="small">Noch hat niemand die ${n} gefunden.</p>`;
   if(!canPlay&&!h)h='<p class="small">Gerade kann nichts eingetragen werden.</p>';
-  $('#cInfo').innerHTML=h;
+  const info=$('#cInfo');if(info.dataset.k!==h){info.innerHTML=h;info.dataset.k=h}
 }
 function press(k){
   if(k==='back')cur.tokens.pop();else if(typeof k==='object')cur.tokens.push(k);else cur.tokens.push({t:'o',v:k});
   $('#cMsg').textContent='';renderCalc();
 }
 $('#cDice').onclick=e=>{const b=e.target.closest('[data-i]');if(b&&!b.disabled){const i=+b.dataset.i;press({t:'d',v:S.game.dice[i],i})}};
-document.querySelector('.ops').onclick=e=>{const b=e.target.closest('[data-op]');if(b)press(b.dataset.op)};
+$('#cOps').onclick=e=>{const b=e.target.closest('[data-op]');if(b)press(b.dataset.op)};
 function say(t,cls){const m=$('#cMsg');m.textContent=t;m.className='msg '+cls;if(cls==='bad'){const s=$('#calcSheet');s.classList.remove('shake');void s.offsetWidth;s.classList.add('shake')}}
 let busy=false;
 $('#cCheck').onclick=async()=>{
   if(busy)return;const g=S.game,n=cur.n;if(!g||over().over)return say('Die Zeit ist schon um.','bad');
   const key=tokText(cur.tokens,false);
-  const err=verify(key,n,g.dice);if(err)return say(err,'bad');
+  const err=verify(key,n,g.dice,gOpts());if(err)return say(err,'bad');
   if(S.entries.some(e=>e.target===n&&e.key===key))return say(`Diese Rechnung steht schon bei der ${n}. Findest du eine andere?`,'bad');
   let team=S.name;
   if(S.mode==='local'){team=cleanName($('#cTeam').value);if(!team){$('#cTeam').focus();return say('Wähle zuerst dein Team.','bad')}LS.set('wbb_lastteam',team)}
@@ -712,7 +849,8 @@ document.addEventListener('keydown',e=>{
   if($('#calc').hidden||$('#cPlay').hidden)return;
   if(e.key==='Escape'){$('#calc').hidden=true;return}
   if(document.activeElement===$('#cTeam')){if(e.key==='Enter'){e.preventDefault();$('#cCheck').click()}return}
-  const k=e.key,m={'+':'+','-':'−','*':'×','x':'×','X':'×','/':'÷',':':'÷','(':'(',')':')'};
+  const o=gOpts(),k=e.key,m={'+':'+','-':'−','*':'×','x':'×','X':'×','/':'÷',':':'÷','(':'(',')':')'};
+  if(o.pow)m['^']='^';if(o.fact)m['!']='!';if(o.sqrt){m.w='√';m.W='√'}
   if(/^[1-6]$/.test(k)){const used=new Set(cur.tokens.filter(t=>t.t==='d').map(t=>t.i));const i=S.game.dice.findIndex((v,j)=>String(v)===k&&!used.has(j));if(i>=0)press({t:'d',v:S.game.dice[i],i});e.preventDefault()}
   else if(m[k]){press(m[k]);e.preventDefault()}
   else if(k==='Backspace'){press('back');e.preventDefault()}
@@ -725,8 +863,8 @@ render();
   if(inClaude){note('Verbinde …');await initClaude();note('')}
   showStart();
 })();
-}
 
+}
 </script>
 </body>
 </html>
