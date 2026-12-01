@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>World's Best Bingo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: lively classroom game, calm and legible enough for a projector
+   IDEA: a printed bingo card with four dice rolled above it
+   PICTURE: the 5x5 card itself; numbers get green rings as the class finds them
+   COLOUR and TYPE: bingo-red band, white card, dark ink; green only for "found"; Fredoka numerals, Nunito text
+   LAYOUT: red header (dice, timer, counters) -> card left, teams + rules right; stacks below 900px */
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f1ec,#141318);--card:light-dark(#fff,#1f1e26);--ink:light-dark(#1b1a20,#f1eff4);
+--mute:light-dark(#69666f,#a9a5b2);--line:light-dark(#e0ddd5,#363440);--soft:light-dark(#f7f5f1,#26252e);
+--band:light-dark(#d62839,#9e1b2a);--band2:light-dark(#b51f2f,#7d1521);
+--ok:light-dark(#1d9a53,#3dd17d);--okbg:light-dark(#e5f5ec,#16301f);--bad:light-dark(#b8322a,#ff8a7c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #2f7cf6;outline-offset:2px}
+.fx{font-family:Fredoka,Nunito,sans-serif}
+
+/* header */
+.top{background:var(--band);color:#fff;padding:14px max(4vw,16px) 18px}
+.top-in{max-width:1240px;margin:auto;display:grid;grid-template-columns:auto 1fr auto auto;gap:14px 28px;align-items:center}
+.brand h1{margin:0;font:700 clamp(24px,3vw,34px)/1.05 Fredoka,sans-serif}
+.brand p{margin:2px 0 0;font-size:14px;opacity:.85}
+.dice{display:flex;gap:10px;justify-content:center}
+.die{width:clamp(46px,6vw,64px);aspect-ratio:1;background:#fff;border-radius:22%;box-shadow:0 4px 0 rgba(0,0,0,.25),inset 0 -3px 0 #e4e1da;display:grid;place-items:center}
+.die .dn{font:700 clamp(28px,4vw,42px)/1 Fredoka,sans-serif;color:#1b1a20}
+.setdice .die .dn{font-size:42px}
+.die.blank{background:rgba(255,255,255,.22);box-shadow:none}
+.die.blank .dn{display:none}
+.die.roll{animation:roll .5s ease}
+@keyframes roll{0%{transform:rotate(0) scale(.7)}60%{transform:rotate(200deg) scale(1.08)}100%{transform:rotate(360deg) scale(1)}}
+.clock{text-align:center}
+.clock b{display:block;font:600 clamp(34px,5vw,54px)/1 Fredoka,sans-serif;font-variant-numeric:tabular-nums}
+.clock span{font-size:13px;opacity:.85}
+.clock.warn b{animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.45}}
+.stats{display:flex;gap:8px}
+.stat{background:var(--band2);border-radius:12px;padding:6px 12px;text-align:center;min-width:76px}
+.stat b{display:block;font:600 28px/1.1 Fredoka,sans-serif}
+.stat span{font-size:12px;opacity:.9}
+.bar{max-width:1240px;margin:12px auto 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bar .who{margin-right:auto;font-size:14px;opacity:.95}
+.btn{border:0;border-radius:12px;padding:10px 16px;min-height:44px;font-weight:800;background:var(--soft);color:var(--ink)}
+.top .btn{background:rgba(255,255,255,.16);color:#fff}
+.top .btn.solid,.btn.primary{background:var(--ink);color:var(--bg)}
+.top .btn.solid{background:#fff;color:var(--band)}
+.btn:disabled{opacity:.45;cursor:default}
+
+/* main */
+.wrap{max-width:1240px;margin:auto;padding:24px max(4vw,16px) 40px;display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:28px;align-items:start}
+.note{grid-column:1/-1;margin:0;background:var(--card);border:2px dashed var(--line);border-radius:14px;padding:10px 14px;font-weight:700}
+.note:empty{display:none}
+.boardbox{display:flex;justify-content:center}
+.board{width:min(100%,calc(100svh - 230px));min-width:280px;aspect-ratio:1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(5px,1vw,10px);padding:clamp(8px,1.4vw,16px);background:var(--card);border-radius:22px;box-shadow:0 1px 0 var(--line),0 18px 40px -24px rgba(0,0,0,.35)}
+.cell{position:relative;border:2px solid var(--line);background:var(--card);border-radius:14px;display:grid;place-items:center;padding:0;transition:background .2s}
+.cell:hover:not(:disabled){border-color:var(--ink)}
+.cell:disabled{cursor:default}
+.cell .num{font:600 clamp(22px,4.4vmin,50px)/1 Fredoka,sans-serif;position:relative;z-index:1}
+.cell.line{background:var(--okbg);border-color:transparent}
+.cell{overflow:hidden}
+.ring{position:absolute;border-radius:50%;pointer-events:none;border:clamp(2px,.45vmin,3px) solid var(--ok)}
+.ring.k0{inset:16%}.ring.k1{inset:9%}.ring.k2{inset:2%}
+.badge{position:absolute;right:3px;bottom:3px;font:800 clamp(10px,1.5vmin,14px)/1 Nunito,sans-serif;background:var(--ok);color:#fff;padding:2px 5px;border-radius:8px;z-index:2}
+.cell.pop .ring{animation:pop .6s ease}
+@keyframes pop{0%{transform:scale(.3);opacity:0}70%{transform:scale(1.12)}100%{transform:scale(1)}}
+
+aside{display:grid;gap:18px}
+.panel{background:var(--card);border-radius:18px;padding:16px 18px;box-shadow:0 1px 0 var(--line)}
+.panel h2{margin:0 0 10px;font:600 20px/1.2 Fredoka,sans-serif}
+.teams{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.teams li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-weight:700}
+.teams .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.teams .ct{font:600 18px/1 Fredoka,sans-serif}
+.teams .mt{grid-column:1/-1;height:8px;background:var(--soft);border-radius:8px;overflow:hidden}
+.teams .mt i{display:block;height:100%;background:var(--ok);border-radius:8px}
+.teams .sub{grid-column:1/-1;font-size:13px;font-weight:600;color:var(--mute)}
+.teams li.me .nm::after{content:" (du)";color:var(--mute);font-weight:600}
+.empty{color:var(--mute);margin:0;font-size:15px}
+.rules{margin:0;padding-left:20px;display:grid;gap:6px;font-size:15px}
+.rules code{font:600 15px Fredoka,sans-serif;background:var(--soft);padding:1px 6px;border-radius:6px;white-space:nowrap}
+.local{font-size:14px;color:var(--mute);margin:0}
+
+/* dialogs */
+.scrim{position:fixed;inset:0;background:rgba(10,8,14,.55);display:grid;place-items:center;padding:16px;z-index:20;overflow:auto}
+.scrim[hidden]{display:none}
+.sheet{background:var(--card);border-radius:22px;width:min(520px,100%);padding:20px 22px 22px;box-shadow:0 30px 60px -20px rgba(0,0,0,.5)}
+.sheet header{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.sheet h2{margin:0;font:600 clamp(24px,4vw,32px)/1.1 Fredoka,sans-serif;margin-right:auto}
+.x{border:0;background:var(--soft);width:44px;height:44px;border-radius:50%;font-size:24px;line-height:1}
+.display{min-height:72px;border-radius:14px;background:var(--soft);padding:12px 16px;font:600 clamp(24px,5vw,34px)/1.25 Fredoka,sans-serif;display:flex;align-items:center;flex-wrap:wrap;word-break:break-all;margin-bottom:12px}
+.display .ph{font:600 16px Nunito,sans-serif;color:var(--mute)}
+.keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.keys.ops{grid-template-columns:repeat(4,minmax(0,1fr))}
+.key{min-height:56px;border:2px solid var(--line);background:var(--card);border-radius:14px;font:600 26px/1 Fredoka,sans-serif}
+.key.d{background:#fff;color:#1b1a20;border-color:#d9d5cc;box-shadow:0 3px 0 #d9d5cc}
+.key.d:disabled{opacity:.25;box-shadow:none}
+.key.op{background:var(--soft)}
+.key.wide{grid-column:span 2;font-size:18px;font-family:Nunito,sans-serif;font-weight:800}
+.check{width:100%;min-height:56px;font-size:20px;margin-top:6px;border-radius:14px;border:0;background:var(--ok);color:#fff;font-weight:800}
+.msg{min-height:24px;margin:12px 0 0;font-weight:700}
+.msg.bad{color:var(--bad)}.msg.good{color:var(--ok)}
+.shake{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+label.f{display:grid;gap:6px;font-weight:700;margin-bottom:12px}
+input[type=text]{font-size:17px;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:var(--card);min-height:48px}
+.sols{margin-top:14px;border-top:2px solid var(--soft);padding-top:12px}
+.sols h3{margin:0 0 8px;font:600 18px Fredoka,sans-serif}
+.sols ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.sols li{display:flex;gap:10px;justify-content:space-between;align-items:baseline}
+.sols li b{font:600 20px Fredoka,sans-serif}
+.sols li span{color:var(--mute);font-size:14px;font-weight:700;text-align:right}
+.hint{font:600 20px Fredoka,sans-serif;background:var(--okbg);padding:8px 12px;border-radius:12px;display:inline-block}
+.setdice{display:flex;gap:12px;justify-content:center;margin:6px 0 14px}
+.setdice .die{width:70px;cursor:pointer;border:0;padding:0}
+.row{display:flex;align-items:center;gap:12px;margin:10px 0;font-weight:700}
+.row input[type=checkbox]{width:22px;height:22px;accent-color:var(--band)}
+.row input[type=range]{flex:1;accent-color:var(--band);height:32px}
+.small{font-size:14px;color:var(--mute);margin:6px 0 0}
+.solv{font-weight:800;text-align:center;margin:0 0 6px}
+.big{font:700 clamp(56px,12vw,96px)/1 Fredoka,sans-serif;text-align:center;margin:6px 0}
+.center{text-align:center}
+.acts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:16px}
+.choice{display:grid;gap:16px}
+.choice > div{border:2px solid var(--line);border-radius:16px;padding:14px}
+.code{font:700 26px/1 Fredoka,sans-serif;letter-spacing:.14em;background:#fff;color:var(--band);padding:8px 14px;border-radius:12px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:14px;font-weight:800;z-index:40;max-width:90vw;text-align:center}
+.toast.bingo{background:var(--band);color:#fff;font:700 30px Fredoka,sans-serif;padding:14px 30px}
+.toast[hidden]{display:none}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.board{width:100%}.top-in{grid-template-columns:1fr auto}.dice{grid-column:1/-1;order:3}.stats{grid-column:1/-1;order:4;justify-content:center}}
+@media(max-width:480px){.stat{min-width:0;flex:1}.clock b{font-size:34px}.cell{border-radius:10px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <div class="brand"><h1>World's Best Bingo</h1><p>Finde jede Zahl mit allen vier Würfeln</p></div>
+    <div class="dice" id="dice" aria-label="Würfelzahlen"></div>
+    <div class="clock" id="clock"><b id="time">--:--</b><span id="timeLbl">kein Spiel</span></div>
+    <div class="stats">
+      <div class="stat"><b id="sFound">0</b><span>gefunden</span></div>
+      <div class="stat"><b id="sOpen">25</b><span>offen</span></div>
+      <div class="stat"><b id="sBingo">0</b><span>Bingos</span></div>
+    </div>
+  </div>
+  <div class="bar" id="bar"></div>
+</header>
+
+<main class="wrap">
+  <p class="note" id="note"></p>
+  <div class="boardbox"><div class="board" id="board"></div></div>
+  <aside>
+    <section class="panel"><h2>Teams</h2><ul class="teams" id="teams"></ul></section>
+    <section class="panel"><h2>Regeln</h2>
+      <ol class="rules">
+        <li>Benutze in jeder Rechnung <b>alle vier Würfelzahlen</b>, jede genau einmal.</li>
+        <li>Erlaubt sind <b>+ − × ÷</b> und <b>Klammern</b>. Punkt vor Strich gilt.</li>
+        <li>Ziffern darfst du <b>zusammenziehen</b>: aus 3 und 4 wird 34.</li>
+        <li>Das Ergebnis muss genau die Zahl auf dem Feld sein.</li>
+        <li>Beispiele: <code>1+2+3+4 = 10</code> <code>(1+2+3)×4 = 24</code> <code>34−12 = 22</code></li>
+        <li>Eine Zahl darf mehrmals gelöst werden, aber jede Rechnung nur einmal.</li>
+        <li><b>Bingo</b> = eine volle Reihe, Spalte oder Diagonale. Alle 25 gefunden = gewonnen!</li>
+      </ol>
+    </section>
+    <p class="local" id="modeNote"></p>
+  </aside>
+</main>
+
+<!-- start -->
+<div class="scrim" id="start" hidden><div class="sheet">
+  <header><h2>Willkommen!</h2></header>
+  <div class="choice">
+    <div id="startTeacher">
+      <button class="btn primary" id="beTeacher" style="width:100%">Spiel leiten (Lehrkraft)</button>
+      <p class="small" id="teacherHint">Öffnet das Spielfeld für die Tafel und zeigt einen Code, mit dem die Klasse beitritt.</p>
+    </div>
+    <form id="joinForm">
+      <label class="f" id="codeWrap">Spiel-Code<input type="text" id="joinCode" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase;letter-spacing:.2em;font-weight:800"></label>
+      <label class="f">Dein Name oder Teamname<input type="text" id="joinName" maxlength="24" autocomplete="off" required></label>
+      <button class="btn primary" style="width:100%">Mitspielen</button>
+    </form>
+    <div>
+      <b>Ausprobieren</b>
+      <div class="acts" style="justify-content:stretch;margin-top:8px">
+        <button class="btn" id="beDemo" style="flex:1">Alleine testen mit Computer-Teams</button>
+        <button class="btn" id="beLocal" style="flex:1">Ein Gerät für alle (Whiteboard)</button>
+      </div>
+    </div>
+  </div>
+  <p class="small" id="startNote"></p>
+</div></div>
+
+<!-- setup -->
+<div class="scrim" id="setup" hidden><div class="sheet">
+  <header><h2>Neues Spiel</h2><button class="x" data-close="setup" aria-label="Schließen">×</button></header>
+  <div class="setdice" id="setDice"></div>
+  <p class="solv" id="solv"></p>
+  <div class="acts" style="margin:0 0 8px"><button class="btn" id="reroll">Neu würfeln</button></div>
+  <p class="small center">Tipp: Auf einen Würfel klicken ändert seine Zahl.</p>
+  <label class="row"><input type="checkbox" id="optDup"> Doppelte Zahlen erlauben</label>
+  <label class="row"><input type="checkbox" id="optOnly" checked> Nur Würfe, bei denen alle 25 lösbar sind</label>
+  <div class="row"><span>Zeit</span><input type="range" id="optMin" min="10" max="30" step="1" value="15"><b id="minLbl" style="min-width:64px;text-align:right">15 min</b></div>
+  <p class="small" id="setupWarn"></p>
+  <button class="check" id="go" style="background:var(--band)">Spiel starten</button>
+</div></div>
+
+<!-- calculator -->
+<div class="scrim" id="calc" hidden><div class="sheet" id="calcSheet">
+  <header><h2 id="cTitle"></h2><button class="x" data-close="calc" aria-label="Schließen">×</button></header>
+  <div id="cPlay">
+    <label class="f" id="cTeamWrap" hidden>Team<input type="text" id="cTeam" list="teamList" maxlength="24" autocomplete="off"></label>
+    <datalist id="teamList"></datalist>
+    <div class="display" id="cDisp" aria-live="polite"></div>
+    <div class="keys" id="cDice"></div>
+    <div class="keys ops">
+      <button class="key op" data-op="(">(</button><button class="key op" data-op=")">)</button>
+      <button class="key op" data-op="+">+</button><button class="key op" data-op="−">−</button>
+      <button class="key op" data-op="×">×</button><button class="key op" data-op="÷">÷</button>
+      <button class="key wide" data-op="back">⌫ Zurück</button>
+    </div>
+    <button class="check" id="cCheck">Prüfen</button>
+    <p class="msg" id="cMsg" aria-live="polite"></p>
+  </div>
+  <div id="cInfo"></div>
+</div></div>
+
+<!-- result -->
+<div class="scrim" id="result" hidden><div class="sheet center" id="resBody"></div></div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script>
+{
+/* ---------- CORE (rechnen) ---------- */
+const gcd=(a,b)=>{a=Math.abs(a);b=Math.abs(b);while(b){[a,b]=[b,a%b]}return a||1};
+const fr=(n,d=1)=>{if(d<0){n=-n;d=-d}const g=gcd(n,d);return{n:n/g,d:d/g}};
+const OPS={'+':(a,b)=>fr(a.n*b.d+b.n*a.d,a.d*b.d),'−':(a,b)=>fr(a.n*b.d-b.n*a.d,a.d*b.d),'×':(a,b)=>fr(a.n*b.n,a.d*b.d),'÷':(a,b)=>b.n===0?null:fr(a.n*b.d,a.d*b.n)};
+function evaluate(tokens){
+  const t=[];
+  for(const k of tokens){const l=t[t.length-1];if(k.t==='d'&&l&&l.t==='n')l.s+=k.v;else t.push(k.t==='d'?{t:'n',s:String(k.v)}:{t:'o',v:k.v})}
+  if(!t.length)throw new Error('Gib zuerst eine Rechnung ein.');
+  let p=0;const pk=()=>t[p],fail=m=>{throw new Error(m)};
+  const expr=()=>{let v=term();while(pk()&&(pk().v==='+'||pk().v==='−')){const o=t[p++].v;v=OPS[o](v,term())}return v};
+  const term=()=>{let v=fac();while(pk()&&(pk().v==='×'||pk().v==='÷')){const o=t[p++].v;v=OPS[o](v,fac());if(!v)fail('Durch 0 teilen geht nicht.')}return v};
+  const fac=()=>{const k=t[p];if(!k)fail('Die Rechnung ist noch nicht fertig.');
+    if(k.t==='n'){p++;if(pk()&&pk().v==='(')fail('Zwischen Zahl und Klammer fehlt ein Rechenzeichen.');return fr(+k.s)}
+    if(k.v==='('){p++;const v=expr();if(!pk()||pk().v!==')')fail('Eine Klammer wird nicht geschlossen.');p++;if(pk()&&(pk().t==='n'||pk().v==='('))fail('Nach einer Klammer fehlt ein Rechenzeichen.');return v}
+    if(k.v==='−'){p++;const v=fac();return fr(-v.n,v.d)}
+    fail(k.v===')'?'Da steht eine Klammer zu früh.':'Vor „'+k.v+'“ fehlt eine Zahl.')};
+  const v=expr();if(p<t.length)fail(t[p].v===')'?'Da ist eine Klammer zu viel.':'Die Rechnung ist so nicht lesbar.');
+  return v;
+}
+const tokText=(ts,sp)=>ts.map(k=>k.t==='d'?String(k.v):(sp&&'+−×÷'.includes(k.v)?' '+k.v+' ':k.v)).join('');
+const fmt=v=>v.d===1?String(v.n):v.n+'/'+v.d;
+/* prüft eine Rechnung (als Text ohne Leerzeichen) gegen Würfel und Zielzahl; null = ok, sonst Fehlermeldung */
+function verify(key,target,dice){
+  if(typeof key!=='string'||key.length>60||!/^[1-6+−×÷()]+$/.test(key))return 'Die Rechnung enthält ungültige Zeichen.';
+  const toks=[...key].map(c=>/[1-6]/.test(c)?{t:'d',v:+c}:{t:'o',v:c});
+  const ds=toks.filter(t=>t.t==='d').map(t=>t.v).sort().join(''),want=dice.slice().sort().join('');
+  if(ds.length<4)return `Du hast erst ${ds.length} von 4 Würfelzahlen benutzt. Alle vier müssen vorkommen.`;
+  if(ds!==want)return 'Benutze genau die vier Würfelzahlen, jede einmal.';
+  let v;try{v=evaluate(toks)}catch(e){return e.message}
+  if(!(v.d===1&&v.n===target))return `Deine Rechnung ergibt ${fmt(v)}, nicht ${target}. Versuch es nochmal!`;
+  return null;
+}
+const pretty=key=>key.replace(/([+−×÷])/g,' $1 ');
+function wrapped(s){if(s[0]!=='('||s[s.length-1]!==')')return false;let d=0;for(let i=0;i<s.length;i++){if(s[i]==='(')d++;else if(s[i]===')'){d--;if(d===0&&i<s.length-1)return false}}return true}
+const solveCache=new Map();
+/* alle (bis zu cap) Lösungen pro Zahl 1–25 */
+function solve(dice,cap=6){
+  const key=dice.slice().sort().join('')+'|'+cap;if(solveCache.has(key))return solveCache.get(key);
+  const sol={};const perms=new Set();
+  const perm=(a,c)=>{if(!a.length){perms.add(c.join(''));return}for(let i=0;i<a.length;i++)perm(a.filter((_,j)=>j!==i),c.concat(a[i]))};
+  perm(dice,[]);
+  const seen=new Set();
+  const rec=items=>{
+    if(items.length===1){const v=items[0];if(v.d===1&&v.n>=1&&v.n<=25){const a=sol[v.n]||(sol[v.n]=[]);const s=wrapped(v.s)?v.s.slice(1,-1):v.s;if(a.length<cap&&!a.includes(s))a.push(s)}return}
+    for(let i=0;i<items.length;i++)for(let j=0;j<items.length;j++){if(i===j)continue;
+      const a=items[i],b=items[j],rest=items.filter((_,k)=>k!==i&&k!==j);
+      for(const o of ['+','−','×','÷']){if((o==='+'||o==='×')&&i>j)continue;const r=OPS[o](a,b);if(!r)continue;r.s='('+a.s+' '+o+' '+b.s+')';rec(rest.concat(r))}}
+  };
+  for(const p of perms){for(let m=0;m<8;m++){const nums=[];let s=p[0];for(let i=1;i<4;i++){if(m>>(i-1)&1)s+=p[i];else{nums.push(s);s=p[i]}}nums.push(s);
+    const k=nums.slice().sort().join(',');if(seen.has(k))continue;seen.add(k);rec(nums.map(x=>{const f=fr(+x);f.s=x;return f}))}}
+  solveCache.set(key,sol);return sol;
+}
+const solvable=d=>Object.keys(solve(d)).length;
+/* ---------- /CORE ---------- */
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const LINES=[...[0,1,2,3,4].map(r=>[0,1,2,3,4].map(c=>r*5+c)),...[0,1,2,3,4].map(c=>[0,1,2,3,4].map(r=>r*5+c)),[0,6,12,18,24],[4,8,12,16,20]];
+const PIPS={1:[4],2:[2,6],3:[2,4,6],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+const dieSVG=v=>`<span class="dn">${v||''}</span>`;
+const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+const hash=s=>{let h=5381;for(const c of s)h=(h*33+c.codePointAt(0))>>>0;return h.toString(36)};
+const cleanName=n=>String(n||'').trim().replace(/\s+/g,' ').slice(0,24);
+const CODE_CHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const newCode=()=>Array.from({length:4},()=>CODE_CHARS[Math.floor(Math.random()*CODE_CHARS.length)]).join('');
+const PEER_PREFIX='wbb-game-';
+const BOTS=['Team Mond','Team Stern','Team Blitz'];
+
+const S={mode:null,role:null,db:null,canEdit:false,game:null,entries:[],teams:[],name:LS.get('wbb_name')||'',
+  loaded:false,primed:false,prevCnt:null,prevLines:null,resultShown:null,joined:new Set(),lastOver:null,offset:0,
+  code:'',online:false,conns:new Set(),bots:true};
+const nowH=()=>Date.now()+S.offset;
+const params=new URLSearchParams(location.search);
+const inClaude=!!(window.claude&&typeof window.claude.use==='function');
+
+/* ---------- validation ---------- */
+const validGame=g=>!!g&&typeof g.id==='string'&&/^[a-z0-9]{4,30}$/.test(g.id)&&Array.isArray(g.dice)&&g.dice.length===4&&g.dice.every(v=>Number.isInteger(v)&&v>=1&&v<=6)&&typeof g.endsAt==='number'&&typeof g.startedAt==='number';
+const validEntry=e=>!!e&&Number.isInteger(e.target)&&e.target>=1&&e.target<=25&&typeof e.key==='string'&&typeof e.expr==='string'&&typeof e.team==='string';
+const validTeams=a=>(Array.isArray(a)?a:[]).filter(t=>t&&typeof t.name==='string');
+
+/* ---------- game state switching ---------- */
+let unE=null,unT=null,subId=null;
+function dropSubs(){unE&&unE();unT&&unT();unE=unT=null;subId=null}
+function setGame(g){
+  S.game=validGame(g)?g:null;
+  const id=S.game?S.game.id:null;
+  if(id!==subId){
+    subId=id;S.primed=S.mode!=='db'&&S.mode!=='client';S.prevCnt=null;S.prevLines=null;
+    if(S.mode==='db'){unE&&unE();unT&&unT();unE=unT=null;S.entries=[];S.teams=[];
+      if(id){
+        unE=S.db.collection('games/'+id+'/entries').onSnapshot(q=>{S.entries=q.docs.map(d=>d.data()).filter(validEntry);if(!S.primed){S.primed=true;S.prevCnt=null}render()},()=>note('Die Einträge können gerade nicht geladen werden.'));
+        unT=S.db.collection('games/'+id+'/teams').onSnapshot(q=>{S.teams=validTeams(q.docs.map(d=>d.data()));render()},()=>{});
+        ensureJoined();
+      }}
+  }
+  render();
+}
+
+/* ---------- host-side logic (Lehrer-Browser, Whiteboard, Testmodus) ---------- */
+const STORE={host:'wbb_host',local:'wbb_local',demo:'wbb_demo'};
+function save(){if(STORE[S.mode])LS.set(STORE[S.mode],JSON.stringify({code:S.code,game:S.game,entries:S.entries,teams:S.teams}))}
+function load(mode){try{return JSON.parse(LS.get(STORE[mode])||'null')}catch(e){return null}}
+function commit(){save();broadcast();render()}
+function hostAddEntry(e){
+  const g=S.game;if(!g)return 'Es läuft gerade kein Spiel.';
+  if(over().over)return 'Die Zeit ist schon um.';
+  const team=cleanName(e.team);if(!team)return 'Wähle zuerst dein Team.';
+  const target=+e.target;if(!Number.isInteger(target)||target<1||target>25)return 'Ungültige Zahl.';
+  const err=verify(e.key,target,g.dice);if(err)return err;
+  if(S.entries.some(x=>x.target===target&&x.key===e.key))return `Diese Rechnung steht schon bei der ${target}. Findest du eine andere?`;
+  S.entries.push({target,key:e.key,expr:pretty(e.key),team,at:Date.now()});
+  if(!S.teams.some(t=>t.name===team))S.teams.push({name:team});
+  commit();return null;
+}
+function hostAddTeam(name){name=cleanName(name);if(name&&!S.teams.some(t=>t.name===name)){S.teams.push({name});commit()}}
+
+/* ---------- PeerJS ---------- */
+let peer=null,conn=null,reconnectT=null;const pending=new Map();
+function loadPeer(){
+  if(window.Peer)return Promise.resolve();
+  const srcs=['https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'];
+  return srcs.reduce((p,src)=>p.catch(()=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=()=>window.Peer?ok():no();s.onerror=no;document.head.appendChild(s)})),Promise.reject());
+}
+const stateMsg=()=>({type:'state',now:Date.now(),game:S.game,entries:S.entries,teams:S.teams});
+function broadcast(){if(S.mode!=='host')return;const m=stateMsg();for(const c of S.conns){try{if(c.open)c.send(m)}catch(e){}}}
+let hostTries=0;
+async function startHost(){
+  S.mode='host';S.role='teacher';
+  const st=load('host');
+  S.code=(st&&typeof st.code==='string'&&/^[A-Z0-9]{4}$/.test(st.code))?st.code:newCode();
+  if(st){S.entries=(st.entries||[]).filter(validEntry);S.teams=validTeams(st.teams)}
+  setGame(st&&st.game);save();
+  note('Verbinde mit dem Vermittlungsserver …');
+  try{await loadPeer()}catch(e){note('Die Verbindungs-Bibliothek konnte nicht geladen werden. Ist das Gerät online?');return}
+  openHostPeer();
+  if(!S.game||over().over)openSetup();
+}
+function openHostPeer(){
+  if(peer)try{peer.destroy()}catch(e){}
+  S.online=false;render();
+  peer=new window.Peer(PEER_PREFIX+S.code);
+  peer.on('open',()=>{S.online=true;hostTries=0;note('');render()});
+  peer.on('connection',c=>{
+    c.on('open',()=>{S.conns.add(c);try{c.send(stateMsg())}catch(e){}render()});
+    c.on('data',m=>{
+      if(!m||typeof m!=='object')return;
+      if(m.type==='hello'){c.wbbName=cleanName(m.name);hostAddTeam(c.wbbName);try{c.send(stateMsg())}catch(e){}}
+      if(m.type==='entry'&&m.entry){const err=hostAddEntry({target:m.entry.target,key:m.entry.key,team:c.wbbName||m.entry.team});try{c.send({type:'ack',id:m.id,err})}catch(e){}}
+    });
+    const gone=()=>{S.conns.delete(c);render()};c.on('close',gone);c.on('error',gone);
+  });
+  peer.on('disconnected',()=>{S.online=false;render();setTimeout(()=>{try{peer.reconnect()}catch(e){}},2000)});
+  peer.on('error',err=>{
+    if(err.type==='unavailable-id'){
+      // Code ist (noch) belegt, z. B. direkt nach dem Neuladen. Kurz warten, sonst neuen Code nehmen.
+      if(++hostTries<=4){note('Code '+S.code+' wird noch freigegeben … einen Moment.');setTimeout(openHostPeer,3000)}
+      else{hostTries=0;S.code=newCode();save();note('Neuer Code: '+S.code);openHostPeer()}
+    }else if(['network','server-error','socket-error','socket-closed'].includes(err.type)){S.online=false;note('Keine Verbindung zum Vermittlungsserver. Versuche es weiter …');render();setTimeout(openHostPeer,5000)}
+  });
+}
+async function startClient(code,name){
+  S.mode='client';S.role='player';S.code=code;S.name=name;S.primed=false;
+  note('Verbinde mit Spiel '+code+' …');render();
+  try{await loadPeer()}catch(e){note('Die Verbindungs-Bibliothek konnte nicht geladen werden. Ist das Gerät online?');return}
+  peer=new window.Peer();
+  peer.on('open',connectClient);
+  peer.on('disconnected',()=>setTimeout(()=>{try{peer.reconnect()}catch(e){}},2000));
+  peer.on('error',err=>{
+    if(err.type==='peer-unavailable'){note('Kein Spiel mit dem Code '+S.code+' gefunden. Stimmt der Code und ist die Seite der Lehrkraft geöffnet? Neuer Versuch läuft …');retryClient(4000)}
+    else if(['network','server-error','socket-error','socket-closed'].includes(err.type)){note('Keine Verbindung. Versuche es weiter …');retryClient(5000)}
+  });
+}
+function retryClient(ms){clearTimeout(reconnectT);reconnectT=setTimeout(()=>{if(peer&&peer.open)connectClient()},ms)}
+function connectClient(){
+  if(conn)try{conn.close()}catch(e){}
+  const c=peer.connect(PEER_PREFIX+S.code,{reliable:true});conn=c;
+  c.on('open',()=>{note('');c.send({type:'hello',name:S.name})});
+  c.on('data',m=>{
+    if(!m||typeof m!=='object')return;
+    if(m.type==='state'){
+      if(typeof m.now==='number')S.offset=m.now-Date.now();
+      S.entries=(Array.isArray(m.entries)?m.entries:[]).filter(validEntry);S.teams=validTeams(m.teams);
+      const first=!S.primed;setGame(m.game);
+      if(first&&S.game){S.primed=true;S.prevCnt=null;S.prevLines=null;render()}
+    }
+    if(m.type==='ack'&&pending.has(m.id)){pending.get(m.id)(typeof m.err==='string'?m.err:null);pending.delete(m.id)}
+  });
+  c.on('close',()=>{if(conn===c){note('Verbindung zur Lehrkraft unterbrochen – verbinde neu …');retryClient(3000)}});
+}
+function clientAddEntry(e){
+  return new Promise(res=>{
+    if(!conn||!conn.open)return res('Gerade keine Verbindung zur Lehrkraft. Gleich nochmal versuchen.');
+    const id=Math.random().toString(36).slice(2);pending.set(id,res);
+    conn.send({type:'entry',id,entry:{target:e.target,key:e.key}});
+    setTimeout(()=>{if(pending.has(id)){pending.delete(id);res('Keine Antwort von der Lehrkraft. Bitte nochmal prüfen.')}},8000);
+  });
+}
+
+/* ---------- Claude-Datenbank (nur wenn als Claude-Seite geöffnet) ---------- */
+let dbGame=null;
+async function initClaude(){
+  let db=null,user=null;
+  try{[db,user]=await Promise.all([window.claude.use('db'),window.claude.use('user')])}catch(e){}
+  if(!db)return false;
+  S.db=db;try{S.canEdit=!!(user&&await user.canEdit())}catch(e){}
+  const t=setTimeout(()=>{if(!S.loaded&&S.mode==='db')note('Der Spielstand lädt noch … bitte Verbindung prüfen.')},10000);
+  db.doc('bingo/game').onSnapshot(s=>{if(!s.metadata.fromCache&&!S.loaded){S.loaded=true;clearTimeout(t);if(S.mode==='db')note('')}dbGame=s.exists?s.data():null;if(S.mode==='db')setGame(dbGame)},()=>{clearTimeout(t);if(S.mode==='db')note('Der Spielstand ist gerade nicht erreichbar.')});
+  return true;
+}
+async function ensureJoined(){
+  if(S.mode!=='db'||S.role!=='player'||!S.game||!S.name)return;
+  const k=S.game.id+'|'+S.name;if(S.joined.has(k))return;S.joined.add(k);
+  try{await S.db.collection('games/'+S.game.id+'/teams').doc('t'+hash(S.name.toLowerCase())).set({name:S.name,at:Date.now()})}
+  catch(e){S.joined.delete(k);note('Du kannst hier nur zuschauen: Die Lehrkraft muss dir Mitwirken-Rechte geben.')}
+}
+
+/* ---------- Testmodus & Whiteboard ---------- */
+function startLocalLike(mode){
+  S.mode=mode;S.role=mode==='demo'?'player':'local';
+  const st=load(mode);
+  S.entries=st?(st.entries||[]).filter(validEntry):[];S.teams=st?validTeams(st.teams):[];
+  if(mode==='demo'){S.name=S.name||'Du';hostAddTeam(S.name);BOTS.forEach(hostAddTeam)}
+  setGame(st&&st.game);
+  if(!S.game||over().over)openSetup();
+}
+let botNext={};
+setInterval(()=>{
+  if(S.mode!=='demo'||!S.bots||!S.game||over().over)return;
+  const now=Date.now(),sol=solve(S.game.dice);
+  for(const b of BOTS){
+    if(!botNext[b]){botNext[b]=now+8000+Math.random()*15000;continue}
+    if(now<botNext[b])continue;
+    botNext[b]=now+12000+Math.random()*25000;
+    const opts=[];for(const n in sol)for(const ex of sol[n]){const key=ex.replace(/ /g,'');if(!S.entries.some(e=>e.target===+n&&e.key===key))opts.push([+n,key])}
+    // Computer-Teams bevorzugen noch offene Zahlen
+    const open=opts.filter(([n])=>!S.entries.some(e=>e.target===n)),pool=open.length&&Math.random()<.7?open:opts;
+    if(pool.length){const [n,key]=pool[Math.floor(Math.random()*pool.length)];hostAddEntry({target:n,key,team:b})}
+  }
+},1000);
+
+/* ---------- start screen ---------- */
+function showStart(){
+  const code=(params.get('code')||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,4);
+  $('#codeWrap').hidden=inClaude&&!!S.db;
+  $('#startTeacher').hidden=inClaude&&!!S.db&&!S.canEdit;
+  $('#teacherHint').textContent=inClaude&&S.db?'Zeigt Spielfeld, Zähler und Teams für die Tafel.':'Öffnet das Spielfeld für die Tafel und zeigt einen Code, mit dem die Klasse beitritt.';
+  if(code)$('#joinCode').value=code;
+  $('#joinName').value=params.get('name')||S.name;
+  $('#startNote').textContent=inClaude&&!S.db?'Mehrere Geräte gehen hier nicht – nutze dafür die Datei auf GitHub Pages.':'';
+  $('#start').hidden=false;
+  (code?$('#joinName'):$('#joinCode')).focus();
+}
+function leave(){
+  clearTimeout(reconnectT);
+  if(peer){try{peer.destroy()}catch(e){}peer=null}conn=null;S.conns.clear();
+  dropSubs();S.mode=null;S.role=null;S.game=null;S.entries=[];S.teams=[];S.offset=0;S.online=false;S.resultShown=null;
+  ['calc','setup','result'].forEach(id=>$('#'+id).hidden=true);note('');render();showStart();
+}
+$('#beTeacher').onclick=()=>{$('#start').hidden=true;
+  if(S.db){S.mode='db';S.role='teacher';S.entries=[];S.teams=[];setGame(dbGame);if(!S.game||over().over)openSetup()}
+  else startHost()};
+$('#beDemo').onclick=()=>{$('#start').hidden=true;startLocalLike('demo')};
+$('#beLocal').onclick=()=>{$('#start').hidden=true;startLocalLike('local')};
+$('#joinForm').onsubmit=e=>{e.preventDefault();
+  const n=cleanName($('#joinName').value);if(!n)return;S.name=n;LS.set('wbb_name',n);
+  if(S.db){S.mode='db';S.role='player';S.joined.clear();$('#start').hidden=true;setGame(dbGame);ensureJoined();render();return}
+  const code=$('#joinCode').value.toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(code.length!==4){$('#startNote').textContent='Der Spiel-Code hat 4 Zeichen. Du siehst ihn vorne auf der Tafel.';$('#joinCode').focus();return}
+  $('#start').hidden=true;startClient(code,n);
+};
+
+/* ---------- derived state ---------- */
+function over(){
+  const cnt=Array(26).fill(0),first=Array(26).fill(Infinity);
+  for(const e of S.entries){cnt[e.target]++;first[e.target]=Math.min(first[e.target],+e.at||0)}
+  const found=cnt.filter((c,i)=>i&&c).length;
+  const lines=LINES.map((L,i)=>L.every(x=>cnt[x+1]>0)?i:-1).filter(i=>i>=0);
+  const won=found===25,wonAt=won?Math.max(...first.slice(1)):null,g=S.game;
+  const timeUp=!!g&&!won&&nowH()>=g.endsAt,stopped=!!g&&g.status==='ended';
+  return{cnt,found,lines,won,wonAt,timeUp,stopped,over:!!g&&(won||timeUp||stopped)};
+}
+const isTeacher=()=>S.role==='teacher'||S.role==='local';
+const hasControls=()=>isTeacher()||S.mode==='demo';
+const canPlayNow=D=>!!S.game&&!D.over&&(S.role==='player'||S.role==='local');
+
+/* ---------- render ---------- */
+function note(t){$('#note').textContent=t}
+let lastDiceKey='';
+function render(){
+  const g=S.game,D=over();
+  const dk=g?g.id+g.dice.join(''):'none';
+  if(dk!==lastDiceKey){lastDiceKey=dk;$('#dice').innerHTML=(g?g.dice:[0,0,0,0]).map(v=>`<div class="die ${g?'roll':'blank'}" role="img" aria-label="${v||'?'}">${dieSVG(v)}</div>`).join('')}
+  $('#sFound').textContent=D.found;$('#sOpen').textContent=25-D.found;$('#sBingo').textContent=D.lines.length;
+  tick();
+  const lineCells=new Set();D.lines.forEach(i=>LINES[i].forEach(x=>lineCells.add(x)));
+  const clickable=!!g&&(canPlayNow(D)||isTeacher()||D.over);
+  const prev=S.primed&&S.prevCnt;
+  $('#board').innerHTML=Array.from({length:25},(_,i)=>{const n=i+1,c=D.cnt[n];
+    const cls=['cell',c?'r'+Math.min(c,3):'',lineCells.has(i)?'line':'',prev&&c>prev[n]?'pop':''].join(' ');
+    return `<button class="${cls}" data-n="${n}" ${clickable?'':'disabled'} aria-label="${n}${c?', '+c+' Lösung'+(c>1?'en':''):', offen'}"><span class="num">${n}</span>${[0,1,2].slice(0,Math.min(c,3)).map(k=>'<i class="ring k'+k+'"></i>').join('')}${c>1?`<span class="badge">×${c}</span>`:''}</button>`}).join('');
+  if(S.primed&&g){
+    if(S.prevLines&&D.lines.some(i=>!S.prevLines.includes(i)))toast('BINGO!',true);
+    S.prevCnt=D.cnt.slice();S.prevLines=D.lines.slice();
+  }
+  // Leiste
+  let bar='';
+  if(S.mode==='host'){
+    const link=joinLink();
+    bar=`<span class="who">Code <span class="code">${esc(S.code)}</span> &nbsp;${S.online?S.conns.size+' Gerät'+(S.conns.size===1?'':'e')+' verbunden':'verbinde …'}</span><button class="btn" id="copyLink" title="${esc(link)}">Link kopieren</button><button class="btn" id="testTab">Als Schüler testen</button>`;
+  }else if(S.mode==='client')bar=`<span class="who">Spiel <b>${esc(S.code)}</b> · du spielst als <b>${esc(S.name)}</b></span>`;
+  else if(S.mode==='db'&&S.role==='player')bar=`<span class="who">Du spielst als <b>${esc(S.name)}</b></span>`;
+  else if(S.mode==='demo')bar=`<span class="who">Testmodus · du spielst als <b>${esc(S.name)}</b></span><button class="btn" id="botBtn">Computer-Teams: ${S.bots?'an':'aus'}</button>`;
+  else if(S.mode==='local')bar=`<span class="who">Ein Gerät für alle</span>`;
+  else if(S.mode==='db')bar=`<span class="who">Ansicht für die Lehrkraft</span>`;
+  else bar='<span class="who"></span>';
+  if(S.mode)bar+=`<button class="btn" id="menuBtn">Menü</button>`;
+  if(hasControls()){if(g&&!D.over)bar+=`<button class="btn" id="endBtn">Spiel beenden</button>`;bar+=`<button class="btn solid" id="newBtn">Neues Spiel</button>`}
+  $('#bar').innerHTML=bar;
+  const startNote=hasControls()?'Klicke auf „Neues Spiel“, um zu würfeln und zu starten.':'Warte, bis die Lehrkraft ein Spiel startet.';
+  if(S.mode&&!g&&(S.mode!=='db'||S.loaded)&&(S.mode!=='client'||S.primed||(conn&&conn.open)))note(startNote);
+  else if(g&&($('#note').textContent.startsWith('Klicke auf')||$('#note').textContent.startsWith('Warte')))note('');
+  $('#modeNote').textContent={local:'Ein Gerät für alle: Bei jeder Rechnung wird das Team ausgewählt.',demo:'Testmodus: Drei Computer-Teams tragen nach und nach Lösungen ein, damit du siehst, wie sich das Spielfeld füllt. Nichts davon geht an andere Geräte.',host:'Die Schüler:innen öffnen dieselbe Seite und geben den Code ein. Diese Seite bitte während des Spiels offen lassen – sie ist der Spielserver.'}[S.mode]||'';
+  // Teams
+  const tm=new Map();
+  for(const t of S.teams)if(!tm.has(t.name))tm.set(t.name,{n:0,set:new Set()});
+  for(const e of S.entries){if(!tm.has(e.team))tm.set(e.team,{n:0,set:new Set()});const o=tm.get(e.team);o.n++;o.set.add(e.target)}
+  const rows=[...tm].sort((a,b)=>b[1].n-a[1].n||a[0].localeCompare(b[0]));
+  const max=Math.max(1,...rows.map(r=>r[1].n));
+  const meName=S.role==='player'?S.name:null;
+  $('#teams').innerHTML=rows.length?rows.map(([n,o])=>`<li class="${n===meName?'me':''}"><span class="nm">${esc(n)}</span><span class="ct">${o.n}</span><span class="mt"><i style="width:${o.n/max*100}%"></i></span><span class="sub">${o.set.size} verschiedene Zahl${o.set.size===1?'':'en'}</span></li>`).join(''):'<li class="empty">Noch niemand dabei.</li>';
+  $('#teamList').innerHTML=rows.map(([n])=>`<option value="${esc(n)}">`).join('');
+  if(g&&D.over&&S.primed&&S.resultShown!==g.id){S.resultShown=g.id;showResult(D)}
+  if(!$('#calc').hidden)renderCalc();
+}
+function joinLink(){return location.origin+location.pathname+'?code='+encodeURIComponent(S.code)}
+function tick(){
+  const g=S.game,el=$('#clock');
+  if(!g){$('#time').textContent='--:--';$('#timeLbl').textContent='kein Spiel';el.classList.remove('warn');return}
+  const D=over();
+  if(D.won){$('#time').textContent=mmss(D.wonAt-g.startedAt);$('#timeLbl').textContent='Geschafft!';el.classList.remove('warn')}
+  else if(D.over){$('#time').textContent='00:00';$('#timeLbl').textContent='Zeit vorbei';el.classList.remove('warn')}
+  else{const r=g.endsAt-nowH();$('#time').textContent=mmss(r);$('#timeLbl').textContent='Restzeit';el.classList.toggle('warn',r<60000)}
+  if(S.lastOver!==null&&S.lastOver!==D.over)render.later=true;
+  S.lastOver=D.over;
+}
+setInterval(()=>{tick();if(render.later){render.later=false;render()}},500);
+
+let tt;function toast(t,b){const e=$('#toast');e.textContent=t;e.className='toast'+(b?' bingo':'');e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,b?2200:2600)}
+
+/* ---------- buttons ---------- */
+$('#bar').onclick=async e=>{const id=e.target.id;
+  if(id==='newBtn')openSetup();
+  if(id==='endBtn')endGame();
+  if(id==='menuBtn')leave();
+  if(id==='botBtn'){S.bots=!S.bots;render()}
+  if(id==='copyLink'){try{await navigator.clipboard.writeText(joinLink());toast('Link kopiert: '+joinLink())}catch(err){toast(joinLink())}}
+  if(id==='testTab'){const w=window.open(joinLink()+'&name=Testschüler','_blank');if(!w)toast('Öffne diesen Link in einem neuen Tab: '+joinLink())}
+};
+$('#board').onclick=e=>{const b=e.target.closest('.cell');if(b&&!b.disabled)openCalc(+b.dataset.n)};
+document.addEventListener('click',e=>{const c=e.target.closest('[data-close]');if(c)$('#'+c.dataset.close).hidden=true});
+
+/* ---------- setup ---------- */
+const setup={dice:[1,2,3,4],dup:false,only:true,min:15};
+function rand4(dup){if(dup)return Array.from({length:4},()=>1+Math.floor(Math.random()*6));const a=[1,2,3,4,5,6];for(let i=5;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a.slice(0,4)}
+function roll(){let best=null;for(let t=0;t<(setup.only?60:1);t++){const d=rand4(setup.dup),k=solvable(d);if(!best||k>best.k)best={d,k};if(k===25)break}setup.dice=best.d;drawSetup(true)}
+function drawSetup(anim){
+  $('#setDice').innerHTML=setup.dice.map((v,i)=>`<button class="die${anim?' roll':''}" data-i="${i}" aria-label="Würfel ${i+1}: ${v}">${dieSVG(v)}</button>`).join('');
+  const k=solvable(setup.dice);
+  $('#solv').textContent=`Mit diesen Zahlen sind ${k} von 25 Ergebnissen lösbar.`;
+  $('#solv').style.color=k===25?'var(--ok)':'var(--bad)';
+  $('#setupWarn').textContent=S.game&&!over().over?'Achtung: Das laufende Spiel wird dabei beendet.':'';
+}
+function openSetup(){
+  const lo=S.mode==='demo'?2:10;
+  if(S.game){setup.min=S.game.minutes||setup.min;setup.dup=!!S.game.allowDup}
+  if(S.mode==='demo'&&!S.game)setup.min=5;
+  setup.min=Math.max(lo,Math.min(30,setup.min));
+  $('#optMin').min=lo;$('#optDup').checked=setup.dup;$('#optOnly').checked=setup.only;$('#optMin').value=setup.min;$('#minLbl').textContent=setup.min+' min';
+  $('#setup').hidden=false;roll();
+}
+$('#reroll').onclick=roll;
+$('#optDup').onchange=e=>{setup.dup=e.target.checked;roll()};
+$('#optOnly').onchange=e=>{setup.only=e.target.checked;if(setup.only)roll()};
+$('#optMin').oninput=e=>{setup.min=+e.target.value;$('#minLbl').textContent=setup.min+' min'};
+$('#setDice').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const i=+b.dataset.i;let v=setup.dice[i];
+  for(let s=0;s<6;s++){v=v%6+1;if(setup.dup||!setup.dice.some((x,j)=>j!==i&&x===v))break}setup.dice[i]=v;drawSetup(false)};
+$('#go').onclick=async()=>{
+  const now=Date.now();
+  const g={id:now.toString(36)+Math.random().toString(36).slice(2,6),dice:setup.dice.slice(),allowDup:setup.dup,minutes:setup.min,startedAt:now,endsAt:now+setup.min*60000,status:'running'};
+  $('#go').disabled=true;
+  try{
+    if(S.mode==='db')await S.db.doc('bingo/game').set(g);
+    else{S.entries=[];S.teams=S.teams.map(t=>({name:t.name}));botNext={};setGame(g);commit()}
+    $('#setup').hidden=true;$('#result').hidden=true;toast('Los geht’s! '+setup.min+' Minuten.');
+  }catch(e){toast('Nur wer die Seite bearbeiten darf, kann ein Spiel starten.')}
+  $('#go').disabled=false;
+};
+async function endGame(){
+  if(!S.game)return;
+  try{if(S.mode==='db')await S.db.doc('bingo/game').update({status:'ended',endedAt:Date.now()});
+      else{S.game={...S.game,status:'ended',endedAt:Date.now()};commit()}}
+  catch(e){toast('Das Spiel konnte nicht beendet werden.')}
+}
+
+/* ---------- result ---------- */
+function showResult(D){
+  const g=S.game;let h;
+  if(D.won)h=`<h2 style="margin:0">Geschafft!</h2><p class="big">25/25</p><p>Ihr habt alle Zahlen in <b>${mmss(D.wonAt-g.startedAt)}</b> gefunden – mit ${D.lines.length} Bingos und ${S.entries.length} Rechnungen.</p>`;
+  else h=`<h2 style="margin:0">Die Zeit ist um!</h2><p class="big">${D.found}/25</p><p>${D.found} Zahl${D.found===1?"":"en"} gefunden, ${D.lines.length} Bingo${D.lines.length===1?'':'s'}, ${S.entries.length} Rechnungen insgesamt. Klicke auf ein Feld, um die Lösungen zu sehen.</p>`;
+  h+=`<div class="acts"><button class="btn" data-close="result">Spielfeld ansehen</button>${hasControls()?'<button class="btn primary" id="resNew">Neues Spiel</button>':''}</div>`;
+  $('#resBody').innerHTML=h;$('#result').hidden=false;
+  const b=$('#resNew');if(b)b.onclick=()=>{$('#result').hidden=true;openSetup()};
+}
+
+/* ---------- calculator ---------- */
+const cur={n:0,tokens:[]};
+function openCalc(n){cur.n=n;cur.tokens=[];$('#cMsg').textContent='';$('#cMsg').className='msg';
+  if(S.mode==='local')$('#cTeam').value=LS.get('wbb_lastteam')||'';
+  $('#calc').hidden=false;renderCalc();
+  if(!$('#cPlay').hidden)(S.mode==='local'&&!$('#cTeam').value?$('#cTeam'):$('#cCheck')).focus();
+}
+function renderCalc(){
+  const g=S.game,D=over(),n=cur.n,canPlay=canPlayNow(D);
+  $('#cTitle').textContent=canPlay?'Finde die '+n:'Die '+n;
+  $('#cPlay').hidden=!canPlay;$('#cTeamWrap').hidden=S.mode!=='local';
+  if(canPlay){
+    const used=new Set(cur.tokens.filter(t=>t.t==='d').map(t=>t.i));
+    $('#cDice').innerHTML=g.dice.map((v,i)=>`<button class="key d" data-i="${i}" ${used.has(i)?'disabled':''}>${v}</button>`).join('');
+    $('#cDisp').innerHTML=cur.tokens.length?esc(tokText(cur.tokens,true)):'<span class="ph">Tippe auf die Würfelzahlen und Rechenzeichen.</span>';
+  }
+  const list=S.entries.filter(e=>e.target===n).sort((a,b)=>(a.at||0)-(b.at||0));
+  const showList=isTeacher()||D.over;
+  let h='';
+  if(showList&&list.length)h=`<div class="sols"><h3>${list.length} Lösung${list.length>1?'en':''}</h3><ul>${list.map(e=>`<li><b>${esc(e.expr)} = ${n}</b><span>${esc(e.team)}</span></li>`).join('')}</ul></div>`;
+  else if(!showList&&list.length)h=`<p class="small">Für die ${n} gibt es schon ${list.length} Lösung${list.length>1?'en':''}. Eine weitere, andere Rechnung zählt auch!</p>`;
+  if((isTeacher()||D.over)&&g&&!list.length){const s=(solve(g.dice)[n]||[])[0];
+    h+=`<div class="sols"><h3>Noch offen</h3>${s?`<details><summary>Lösungsidee zeigen</summary><p class="hint">${esc(s)} = ${n}</p></details>`:'<p class="small">Mit diesen Würfeln ist die '+n+' nicht lösbar.</p>'}</div>`}
+  if(!canPlay&&!h)h='<p class="small">Gerade kann nichts eingetragen werden.</p>';
+  $('#cInfo').innerHTML=h;
+}
+function press(k){
+  if(k==='back')cur.tokens.pop();else if(typeof k==='object')cur.tokens.push(k);else cur.tokens.push({t:'o',v:k});
+  $('#cMsg').textContent='';renderCalc();
+}
+$('#cDice').onclick=e=>{const b=e.target.closest('[data-i]');if(b&&!b.disabled){const i=+b.dataset.i;press({t:'d',v:S.game.dice[i],i})}};
+document.querySelector('.ops').onclick=e=>{const b=e.target.closest('[data-op]');if(b)press(b.dataset.op)};
+function say(t,cls){const m=$('#cMsg');m.textContent=t;m.className='msg '+cls;if(cls==='bad'){const s=$('#calcSheet');s.classList.remove('shake');void s.offsetWidth;s.classList.add('shake')}}
+let busy=false;
+$('#cCheck').onclick=async()=>{
+  if(busy)return;const g=S.game,n=cur.n;if(!g||over().over)return say('Die Zeit ist schon um.','bad');
+  const key=tokText(cur.tokens,false);
+  const err=verify(key,n,g.dice);if(err)return say(err,'bad');
+  if(S.entries.some(e=>e.target===n&&e.key===key))return say(`Diese Rechnung steht schon bei der ${n}. Findest du eine andere?`,'bad');
+  let team=S.name;
+  if(S.mode==='local'){team=cleanName($('#cTeam').value);if(!team){$('#cTeam').focus();return say('Wähle zuerst dein Team.','bad')}LS.set('wbb_lastteam',team)}
+  busy=true;let fail=null;
+  try{
+    if(S.mode==='db')await S.db.collection('games/'+g.id+'/entries').add({target:n,key,expr:pretty(key),team,at:Date.now()});
+    else if(S.mode==='client')fail=await clientAddEntry({target:n,key});
+    else fail=hostAddEntry({target:n,key,team});
+  }catch(x){fail=x&&x.code==='quota_exceeded'?'Der Speicher ist voll – bitte der Lehrkraft Bescheid geben.':'Konnte nicht speichern. Hast du Mitwirken-Rechte?'}
+  busy=false;
+  if(fail)return say(fail,'bad');
+  say(`Richtig! ${pretty(key)} = ${n}`,'good');
+  setTimeout(()=>{$('#calc').hidden=true},900);
+};
+document.addEventListener('keydown',e=>{
+  if($('#calc').hidden||$('#cPlay').hidden)return;
+  if(e.key==='Escape'){$('#calc').hidden=true;return}
+  if(document.activeElement===$('#cTeam')){if(e.key==='Enter'){e.preventDefault();$('#cCheck').click()}return}
+  const k=e.key,m={'+':'+','-':'−','*':'×','x':'×','X':'×','/':'÷',':':'÷','(':'(',')':')'};
+  if(/^[1-6]$/.test(k)){const used=new Set(cur.tokens.filter(t=>t.t==='d').map(t=>t.i));const i=S.game.dice.findIndex((v,j)=>String(v)===k&&!used.has(j));if(i>=0)press({t:'d',v:S.game.dice[i],i});e.preventDefault()}
+  else if(m[k]){press(m[k]);e.preventDefault()}
+  else if(k==='Backspace'){press('back');e.preventDefault()}
+  else if(k==='Enter'){$('#cCheck').click();e.preventDefault()}
+});
+
+/* ---------- los ---------- */
+render();
+(async()=>{
+  if(inClaude){note('Verbinde …');await initClaude();note('')}
+  showStart();
+})();
+}
+
+</script>
+</body>
+</html>
